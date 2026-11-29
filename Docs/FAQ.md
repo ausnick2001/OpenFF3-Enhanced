@@ -23,7 +23,7 @@ Yes. Drop the Steam game's `SAVE.BIN` into `userdata\saves` and the game convert
 ## Other ports/games
 
 **Are you going to port this to Android?**  
-Maybe one day but I am focussing on getting this feature complete and bug free first.
+It's on the list. I would like to make the PC release as bug free and feature complete as I can first though so I am not having to constantly update the Android release with 
 
 
 **Are you going to do Final Fantasy 4 3D?**  
