@@ -10,6 +10,13 @@
 // as another's: the zips hold each picture once, and after unpacking a copy is made under every other name (so about half of
 // what is installed is not downloaded). Every part is checked against its SHA-256 before anything is unpacked.
 //
+// Updates: once the pack is installed, a small second file, pack-update.json (same release; Tools/make-texture-update.py makes it),
+// says which revision of the pack is current and holds one zip of the files that changed since 1.0 (each under the mod's folder, e.g.
+// textures/n541-mouth-6.png). At the start the game compares its revision (pack-installed.json in the mod's folder, 1 when the file has none)
+// with that one; if it is behind, it downloads the zip (a few KB to a few MB), checks it, copies the files over the installed ones and
+// writes the new revision - silently, in the background; a failure is only logged and tried again next start. A pack installed fresh
+// gets the same update the next time the game starts.
+//
 // Only before a game, only for FF3, never under a drive or a trace, never once the player said "Don't ask again" (settings.json
 // "hdTextures": "no"), and silently nothing when the pack cannot be reached (offline, or no release yet).
 //   --get-textures      offer it even if declined or already there
@@ -44,6 +51,7 @@ namespace OpenFF.Client
 		public sealed class Pack
 		{
 			public string Version = "", Folder = DefaultFolder;
+			public int Revision = 1;
 			public long Size, InstalledSize;
 			public List<Part> Parts = new List<Part>();
 			public Dictionary<string, string> Duplicates = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -105,6 +113,132 @@ namespace OpenFF.Client
 			Fetch(false);
 		}
 
+		/// <summary>Where pack-update.json is: beside pack.json (a test's --textures-url carries it along).</summary>
+		private static string UpdateSource => Options.Get("textures-update-url") ?? Beside(Source, "pack-update.json");
+
+		private static bool _updating;
+
+		/// <summary>As the client starts: if the installed pack is behind the current revision, its newer files are fetched and put in over it (see the top).</summary>
+		public static void UpdateAtStart()
+		{
+			if (Options.Get("no-textures-prompt") != null) return;
+			if (!string.IsNullOrEmpty(Options.Get("drive")) || !string.IsNullOrEmpty(Options.Get("trace"))) return;
+			if (string.Equals(Options.Get("game"), "ff4", StringComparison.OrdinalIgnoreCase)) return;
+			if (Options.Get("textures-url") == null && PackUrl.Contains("/OWNER/")) return;
+			if (!Directory.Exists(Path.Combine(ModsFolder.Beside(AppContext.BaseDirectory), DefaultFolder, "textures"))) return;
+			lock (_sync)
+			{
+				if (_updating || Now == Stage.Downloading || Now == Stage.Verifying || Now == Stage.Unpacking) return;
+				_updating = true;
+			}
+			Task.Run(async () =>
+			{
+				try { await ApplyUpdate(); }
+				catch (Exception ex) { Log.Write(LogChannel.General, "textures: update not applied - " + ex.Message); }
+				finally { _updating = false; }
+			});
+		}
+
+		/// <summary>The revision the installed pack is at: what pack-installed.json says; 1 when the file has none, 0 when there is no file (a pack put there by hand).</summary>
+		private static int InstalledRevision(string folder)
+		{
+			try
+			{
+				string file = Path.Combine(folder, "pack-installed.json");
+				if (!File.Exists(file)) return 0;
+				using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(file));
+				long n = Num(doc.RootElement, "revision");
+				return n > 0 ? (int)n : 1;
+			}
+			catch (Exception) { return 0; }
+		}
+
+		private static void WriteRevision(string folder, int revision)
+		{
+			string file = Path.Combine(folder, "pack-installed.json");
+			System.Text.Json.Nodes.JsonObject o = null;
+			try { if (File.Exists(file)) o = System.Text.Json.Nodes.JsonNode.Parse(File.ReadAllText(file)) as System.Text.Json.Nodes.JsonObject; } catch (Exception) { }
+			o ??= new System.Text.Json.Nodes.JsonObject();
+			o["revision"] = revision;
+			o["updated"] = DateTime.UtcNow.ToString("o");
+			File.WriteAllText(file, o.ToJsonString());
+		}
+
+		private static async Task ApplyUpdate()
+		{
+			string json = await ReadText(UpdateSource, CancellationToken.None);
+			using JsonDocument doc = JsonDocument.Parse(json);
+			JsonElement root = doc.RootElement;
+			int revision = (int)Num(root, "revision");
+			string folderName = Str(root, "folder") ?? DefaultFolder;
+			if (folderName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || folderName.StartsWith(".")) folderName = DefaultFolder;
+			string target = Path.Combine(ModsFolder.Beside(AppContext.BaseDirectory), folderName);
+			if (!Directory.Exists(Path.Combine(target, "textures"))) return;
+			int have = InstalledRevision(target);
+			if (revision <= have) return;
+
+			List<Part> parts = new List<Part>();
+			if (root.TryGetProperty("parts", out JsonElement list))
+			{
+				foreach (JsonElement e in list.EnumerateArray())
+				{
+					Part part = new Part { Name = Str(e, "name") ?? "", Url = Str(e, "url"), Sha256 = Str(e, "sha256") ?? "", Size = Num(e, "size") };
+					if (part.Name.Length == 0 || part.Name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0) continue;
+					part.Url ??= Beside(UpdateSource, part.Name);
+					parts.Add(part);
+				}
+			}
+			if (parts.Count == 0) return;
+			Log.Write(LogChannel.General, "textures: updating the HD pack from revision " + have + " to " + revision);
+
+			string work = Path.Combine(Path.GetTempPath(), "OpenFF-textures-update");
+			try
+			{
+				if (Directory.Exists(work)) Directory.Delete(work, true);
+				Directory.CreateDirectory(work);
+				string unpacked = Path.Combine(work, "files");
+				Directory.CreateDirectory(unpacked);
+				string unpackedFull = Path.GetFullPath(unpacked) + Path.DirectorySeparatorChar;
+				foreach (Part part in parts)
+				{
+					if (part.Sha256.Length == 0) throw new InvalidDataException("pack-update.json has no checksum for " + part.Name);
+					string zip = Path.Combine(work, part.Name);
+					long keep = Got;
+					await Download(part.Url, zip, CancellationToken.None);
+					Got = keep;   // the download counter belongs to the pack's own progress bar
+					string have256;
+					using (FileStream f = File.OpenRead(zip)) have256 = Convert.ToHexString(await SHA256.HashDataAsync(f));
+					if (!string.Equals(have256, part.Sha256, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException(part.Name + " does not match its checksum - nothing was changed");
+					using (ZipArchive za = ZipFile.OpenRead(zip))
+					{
+						foreach (ZipArchiveEntry entry in za.Entries)
+						{
+							if (entry.FullName.EndsWith("/")) continue;
+							string dest = Path.GetFullPath(Path.Combine(unpacked, entry.FullName));
+							if (!dest.StartsWith(unpackedFull, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("an entry of the update points outside its folder: " + entry.FullName);
+							Directory.CreateDirectory(Path.GetDirectoryName(dest));
+							entry.ExtractToFile(dest, overwrite: true);
+						}
+					}
+				}
+				// All of it is here and checked: now over the installed files.
+				int copied = 0;
+				foreach (string file in Directory.EnumerateFiles(unpacked, "*", SearchOption.AllDirectories).ToList())
+				{
+					string dest = Path.Combine(target, Path.GetRelativePath(unpacked, file));
+					Directory.CreateDirectory(Path.GetDirectoryName(dest));
+					File.Copy(file, dest, overwrite: true);
+					copied++;
+				}
+				WriteRevision(target, revision);
+				Log.Write(LogChannel.General, "textures: HD pack updated to revision " + revision + " (" + copied + " file(s))");
+			}
+			finally
+			{
+				try { if (Directory.Exists(work)) Directory.Delete(work, true); } catch (Exception) { }
+			}
+		}
+
 		/// <summary>Settings > HD textures: pack.json fetched again whatever was answered before. With the mod's folder there already the panel asks
 		/// first (Stage.Confirm: the folder is deleted before the new pack goes in); without it, the usual offer. A failure is said (Stage.Failed).</summary>
 		public static void Reinstall() => Fetch(true);
@@ -144,6 +278,7 @@ namespace OpenFF.Client
 			JsonElement root = doc.RootElement;
 			Pack pack = new Pack { Version = Str(root, "version") ?? "", Folder = Str(root, "folder") ?? DefaultFolder };
 			if (pack.Folder.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || pack.Folder.StartsWith(".")) pack.Folder = DefaultFolder;
+			pack.Revision = Math.Max(1, (int)Num(root, "revision"));
 			pack.Size = Num(root, "size");
 			pack.InstalledSize = Num(root, "installedSize");
 			if (root.TryGetProperty("parts", out JsonElement parts))
@@ -304,7 +439,7 @@ namespace OpenFF.Client
 						if (File.Exists(from) && !File.Exists(to)) File.Copy(from, to);
 						Got++;
 					}
-					File.WriteAllText(Path.Combine(staging, "pack-installed.json"), JsonSerializer.Serialize(new { version = pack.Version, installed = DateTime.UtcNow.ToString("o") }));
+					File.WriteAllText(Path.Combine(staging, "pack-installed.json"), JsonSerializer.Serialize(new { version = pack.Version, revision = pack.Revision, installed = DateTime.UtcNow.ToString("o") }));
 
 					string target = Path.Combine(mods, pack.Folder);
 					if (Directory.Exists(target))

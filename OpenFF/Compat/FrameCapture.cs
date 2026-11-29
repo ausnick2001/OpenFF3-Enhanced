@@ -580,8 +580,8 @@ namespace OpenFF.Client
 				ref Record r = ref cur.Records[i];
 				if (r.Kind != Kind.Draw && r.Kind != Kind.Text) continue;
 				if (!_chains.TryGetValue(ChainKey(r), out int chain)) continue;
-				int k = r.Kind == Kind.Text ? NearestText(prev, chain, r) : FirstDraw(prev, chain, r);
-				if (k < 0) continue;
+				int k = r.Kind == Kind.Text ? NearestText(prev, chain, r) : FirstDraw(prev, cur, chain, r);
+				if (k < 0) { if (r.Kind == Kind.Draw) LogBig(null, -1, cur, i); continue; }
 				_curToPrev[i] = k;
 				_prevToCur[k] = i;
 				if (r.Kind == Kind.Text)
@@ -589,7 +589,40 @@ namespace OpenFF.Client
 					JudgeText(prev.Records[k], r, ref _pairs[i]);
 					if (Relabelled(prev, prev.Records[k], r)) _pairs[i].How = How.Snap;
 				}
-				else JudgeDraw(prev, k, cur, i, ref _pairs[i]);
+				else { JudgeDraw(prev, k, cur, i, ref _pairs[i]); LogBig(prev, k, cur, i); }
+			}
+			if (LogJumps)
+			{
+				for (int k = 0; k < prev.Count; k++)
+				{
+					ref Record p = ref prev.Records[k];
+					if (p.Kind == Kind.Draw && p.Count >= 3 && p.Count <= 3000 && p.Projection.M34 != 0f && _prevToCur[k] < 0) LogLife("vanished", p);
+				}
+				for (int i = 0; i < cur.Count; i++)
+				{
+					ref Record r = ref cur.Records[i];
+					if (r.Kind == Kind.Draw && r.Count >= 3 && r.Count <= 3000 && r.Projection.M34 != 0f && _curToPrev[i] < 0) LogLife("appeared", r);
+				}
+				// A pair whose two draws differ much in size: one thing in the step before, another by the same name now, drawn half way.
+				for (int i = 0; i < cur.Count; i++)
+				{
+					int k = _curToPrev[i];
+					ref Record r = ref cur.Records[i];
+					if (k < 0 || r.Kind != Kind.Draw || r.Projection.M34 == 0f || r.Count < 3 || r.Count > 3000 || _shapeLogged >= 300) continue;
+					ref Record p = ref prev.Records[k];
+					float ra = Radius(prev, p), rb = Radius(cur, r);
+					if (ra <= 0f || rb <= 0f || (rb / ra < 1.25f && ra / rb < 1.25f)) continue;
+					_shapeLogged++;
+					Log.Write(LogChannel.General, "smooth: paired but of another size, " + r.Count + " vertices, texture " + (r.Texture == null ? "none" : r.Texture.Width + "x" + r.Texture.Height) + ", owner " + r.Owner + ", size " + ra.ToString("0.00") + " -> " + rb.ToString("0.00") + ", " + Where(p.Centre, p.World, p.Projection) + " -> " + Where(r.Centre, r.World, r.Projection) + ", how " + _pairs[i].How);
+				}
+				// Every step of the little ice model (72 vertices, a 32x32 texture): paired or not, where, and how big its world is.
+				for (int i = 0; i < cur.Count; i++)
+				{
+					ref Record r = ref cur.Records[i];
+					if (r.Kind != Kind.Draw || r.Count != 72 || r.Texture == null || r.Texture.Width != 32 || _trackLogged >= 300) continue;
+					_trackLogged++;
+					Log.Write(LogChannel.General, "smooth: track 72/32x32, owner " + r.Owner + ", paired " + (_curToPrev[i] >= 0) + ", at " + Where(r.Centre, r.World, r.Projection) + ", scale " + r.World.M11.ToString("0.000") + "," + r.World.M22.ToString("0.000") + "," + r.World.M33.ToString("0.000") + ", size " + Radius(cur, r).ToString("0.000") + ", blend " + r.DestinationBlend + ", alpha " + r.AlphaTest);
+				}
 			}
 			// A quarter of the 3D scene (by its vertices) jumping at once is the camera cutting, not a
 			// quarter of the scene moving: the rest of it goes as it is too, not a frame torn between two views.
@@ -604,8 +637,118 @@ namespace OpenFF.Client
 			}
 		}
 
+		/// <summary>--log-stalls: a 3D draw of 13 to 400 vertices that has no partner in the step before (appeared) or after (vanished), with the step's time - to follow a model effect's start and end.</summary>
+		private static int _lifeLogged, _trackLogged, _shapeLogged;
+		private static float Radius(Frame f, in Record r)
+		{
+			float m = 0f;
+			for (int v = 0; v < r.Count; v++) m = Math.Max(m, (f.Arena[r.First + v].Position - r.Centre).LengthSquared());
+			return (float)Math.Sqrt(m);
+		}
+
+		private static void LogLife(string what, Record r)
+		{
+			if (_lifeLogged >= 2500) return;
+			_lifeLogged++;
+			Log.Write(LogChannel.General, "smooth: life " + what + ", " + r.Count + " vertices, texture " + (r.Texture == null ? "none" : r.Texture.Width + "x" + r.Texture.Height) + ", owner " + r.Owner + ", at " + Where(r.Centre, r.World, r.Projection) + ", radius " + r.Centre.Length().ToString("0.0") + ", blend " + r.DestinationBlend + ", depth " + r.DepthTest);
+		}
+
+		/// <summary>--log-stalls: a big 3D draw (a model, 100 vertices and more) that moved over about a fiftieth of the screen between the two steps, or found no pair - how it was paired and judged, to find what a prop's judder is.</summary>
+		private static int _bigLogged;
+		private static void LogBig(Frame prev, int k, Frame cur, int i)
+		{
+			if (!LogJumps || _bigLogged >= 300) return;
+			ref Record r = ref cur.Records[i];
+			if (r.Kind != Kind.Draw || r.Count < 13 || r.Count >= 100 || r.Projection.M34 == 0f) return;
+			if (k < 0)
+			{
+				_bigLogged++;
+				Log.Write(LogChannel.General, "smooth: big draw unpaired, " + r.Count + " vertices, texture " + (r.Texture == null ? "none" : r.Texture.Width + "x" + r.Texture.Height) + ", owner " + r.Owner + ", at " + Where(r.Centre, r.World, r.Projection) + ", world identity " + (r.World == Matrix.Identity));
+				return;
+			}
+			ref Record p = ref prev.Records[k];
+			float gap = ScreenGap(p, r);
+			if ((_pairs[i].How & How.Snap) == 0) return;
+			_bigLogged++;
+			Log.Write(LogChannel.General, "smooth: big draw " + r.Count + " vertices (before " + p.Count + "), texture " + (r.Texture == null ? "none" : r.Texture.Width + "x" + r.Texture.Height) + ", owner " + r.Owner + ", moved " + (float.IsFinite(gap) && gap < 1e6f ? Math.Sqrt(gap).ToString("0.000") : "far") + ", " + Where(p.Centre, p.World, p.Projection) + " -> " + Where(r.Centre, r.World, r.Projection) + ", world identity " + (r.World == Matrix.Identity) + ", how " + _pairs[i].How + ", turn " + (_pairs[i].Turn >= 0));
+		}
+
+		/// <summary>The step before's unpaired draw of this kind whose vertices lie nearest this one's (of the first few in the queue): the same small piece, as against its neighbour.</summary>
+		private static int NearestPiece(Frame prev, Frame cur, int first, in Record r)
+		{
+			int pick = first, seen = 0;
+			float best = float.MaxValue, bestRaw = float.MaxValue, bestComp = float.MaxValue;
+			// The camera's own move between the two steps, for a draw whose vertices carry the camera (World identity): a prop
+			// that stood still in the world is the same prop where this camera puts it, however fast the camera went - the
+			// props (a pot, two barrels) are nearer each other than the scene moves in a step, so the nearest unmoved one is not it.
+			bool compOk = false;
+			Matrix toCur = Matrix.Identity;
+			if (r.World == Matrix.Identity && r.Camera >= 0 && r.Camera < cur.CameraCount && prev.CameraCount > 0)
+			{
+				ref Record f0 = ref prev.Records[first];
+				if (f0.World == Matrix.Identity && f0.Camera >= 0 && f0.Camera < prev.CameraCount)
+				{
+					ref Camera ca = ref prev.Cameras[f0.Camera];
+					ref Camera cb = ref cur.Cameras[r.Camera];
+					if (ca.Serial != 0 && cb.Serial != 0 && !ca.Shaken && !cb.Shaken)
+					{
+						Matrix va = Matrix.CreateLookAt(ca.Eye, ca.Target, ca.Up), vb = Matrix.CreateLookAt(cb.Eye, cb.Target, cb.Up);
+						float det = va.Determinant();
+						if (float.IsFinite(det) && Math.Abs(det) > 1e-9f)
+						{
+							toCur = Matrix.Invert(va) * vb;
+							compOk = Finite(toCur);
+						}
+					}
+				}
+			}
+			for (int k = first; k >= 0 && seen <= MatchLook; k = _link[k])
+			{
+				if (_prevToCur[k] >= 0 || !SameDraw(prev.Records[k], r)) continue;
+				seen++;
+				ref Record p = ref prev.Records[k];
+				float raw = 0f, comp = 0f;
+				for (int v = 0; v < r.Count; v++)
+				{
+					Vector3 pa = prev.Arena[p.First + v].Position, pb = cur.Arena[r.First + v].Position;
+					raw += (pa - pb).LengthSquared();
+					if (compOk) comp += (Vector3.Transform(pa, toCur) - pb).LengthSquared();
+				}
+				bestRaw = Math.Min(bestRaw, raw);
+				if (compOk) bestComp = Math.Min(bestComp, comp);
+				float sum = compOk ? Math.Min(raw, comp) : raw;
+				if (!(sum < best)) continue;
+				best = sum;
+				pick = k;
+				if (sum <= 1e-6f) break;
+			}
+			if (LogJumps && seen > 1 && _pieceLogged < 60)
+			{
+				_pieceLogged++;
+				Log.Write(LogChannel.General, "smooth: piece " + r.Count + " vertices, " + seen + " of its kind, nearest unmoved " + bestRaw.ToString("0.##") + ", nearest with the camera's move " + (compOk ? bestComp.ToString("0.##") : "n/a"));
+			}
+			// One that is not even on the screen near where this one is is no match, as with the larger pieces: the first, as ever.
+			float away = ScreenGap(prev.Records[pick], r);
+			// The camera's own move between the two steps (the draws carry it in their vertices): a piece that stood still in the world
+			// is where the camera now puts it, not where it was on the screen. At a high speed over the world map the camera crosses more
+			// than a quarter of the screen in a step, and every piece of the ground would be taken for another one - drawn from the nearer
+			// step while its neighbours blend, a patch of the map out of place with a seam along its edge.
+			if (compOk && away > AwayGap)
+			{
+				Record moved = prev.Records[pick];
+				moved.Centre = Vector3.Transform(moved.Centre, toCur);
+				away = Math.Min(away, ScreenGap(moved, r));
+			}
+			// A small piece (a prop, a tile) has no pair when its own kind is not near where it is now: a barrel the game stopped drawing
+			// and another it began to, a few steps apart on the screen, are two barrels, not one that flew across it.
+			if (r.Count <= SmallAway) return away <= AwayGap ? pick : -1;
+			return away <= 0.66f * 0.66f ? pick : first;
+		}
+
+		private static int _pieceLogged;
+
 		/// <summary>The first of the step before's draws still unpaired in the queue that is this one.</summary>
-		private static int FirstDraw(Frame prev, int chain, in Record r)
+		private static int FirstDraw(Frame prev, Frame cur, int chain, in Record r)
 		{
 			int k = _chainFirst[chain];
 			while (k >= 0 && _prevToCur[k] >= 0) k = _link[k];
@@ -616,6 +759,11 @@ namespace OpenFF.Client
 				if (_prevToCur[k] < 0 && SameDraw(prev.Records[k], r)) { first = k; break; }
 			}
 			if (first < 0 || r.Projection.M34 == 0f) return first;   // none, or a 2D draw: the first in the queue, as ever
+			// A small piece (a wall's tile or decal, a quad or two): a seventh of the screen is a long way for it, so the first of its
+			// kind is often its neighbour's - the game draws such pieces in an order that changes as the camera zooms, and a piece
+			// paired with another comes out shrunk, drawn as it is (30 a second) against the wall it sits on (60): the decal flickers.
+			// It is the piece whose own vertices moved least that is the same one.
+			if (r.Count <= SmallPiece) return NearestPiece(prev, cur, first, r);
 			// A 3D draw: the first of its kind is the one when the same pieces were drawn in the same order, but a map drawn in
 			// pieces (a cave's) takes pieces in and out of view as the party walks, and from there every piece of the same size and
 			// texture would be paired with its neighbour - each seen to jump, the scene taken for a camera cut and drawn without
@@ -641,6 +789,13 @@ namespace OpenFF.Client
 		/// <summary>A move of the draw's middle small enough to be motion (a seventh of the screen's width, squared, in the projection's -1..1), and how many same-looking draws are looked at for a nearer one.</summary>
 		private const float NearGap = 0.15f * 0.15f;
 		private const int MatchLook = 48;
+
+		/// <summary>A 3D draw of this many vertices or fewer - a wall's tile, a barrel, a pot, a crate, a map piece - is paired by its own vertices (NearestPiece): of several of the same texture and size, the one that moved least is the same one.</summary>
+		private const int SmallPiece = 4096;
+
+		/// <summary>A piece of this many vertices or fewer (a prop, a tile - not a map's piece) is paired only with a draw whose middle is within a quarter of the screen (squared, in the projection's -1..1) of where it is now.</summary>
+		private const int SmallAway = 400;
+		private const float AwayGap = 0.25f * 0.25f;
 
 		/// <summary>How far the draw's middle is, on the screen (squared, in the projection's -1..1), from where the step before's draw had it; huge when one is behind the eye.</summary>
 		private static float ScreenGap(in Record p, in Record r)
@@ -750,6 +905,19 @@ namespace OpenFF.Client
 				SnapUnseen++;
 				return;
 			}
+			// A model that shrinks to nothing in its last step (or grows from nothing in its first) - the Blizzard's ice ball ends at size 0
+			// while it fades - has no pose half way worth showing: blended, it is a smaller ball for a frame, which the game never drew.
+			// It is drawn from the nearer step as it is.
+			if (r.Projection.M34 != 0f && r.Count >= 4 && r.Count <= 400 && r.Count == p.Count)
+			{
+				float ra = Radius(prev, p), rb = Radius(cur, r);
+				float hi = Math.Max(ra, rb), lo = Math.Min(ra, rb);
+				if (hi > 0f && lo <= 0.15f * hi)
+				{
+					pair.How = How.Snap;
+					return;
+				}
+			}
 			bool deep = r.Projection.M34 != 0f;
 			bool shaken = false, inVertices = false;
 			Matrix toCur = Matrix.Identity;
@@ -805,6 +973,7 @@ namespace OpenFF.Client
 				SnapJumped++;
 				return;
 			}
+			if (LogJumps) { _judgedOwner = r.Owner; _judgedTexture = r.Texture == null ? "none" : r.Texture.Width + "x" + r.Texture.Height; }
 			if (p.Count == r.Count) Compare(prev.Arena, p.First, cur.Arena, r.First, r.Count, deep, inVertices, toCur, ref pair);
 			if ((pair.How & How.Snap) != 0) { SnapShrunk++; if (deep) SnapShrunkDeep += r.Count; return; }
 			if (fromWorld != r.World) Turn(fromWorld, r.World, ref pair);
@@ -831,6 +1000,9 @@ namespace OpenFF.Client
 		/// <summary>--log-stalls also says which draws the smoothing sees jump (the first 80 lines), to find what trips it.</summary>
 		private static readonly bool LogJumps = Options.Get("log-stalls") != null;
 		private static int _jumpsLogged;
+		private static int _shrinkLogged;
+		private static int _judgedOwner;
+		private static string _judgedTexture = "";
 
 		private static string Where(Vector3 c, in Matrix world, in Matrix projection)
 		{
@@ -900,7 +1072,15 @@ namespace OpenFF.Client
 				double spreadM = smm / n - (smx * smx + smy * smy + smz * smz) / nn;
 				double least = Math.Min(spreadA, spreadB);
 				// 0.95 of the size, squared: a turn of about 36 degrees in a step.
-				if (least > 1e-10 && spreadM < 0.9025 * least) pair.How = How.Snap;
+				if (least > 1e-10 && spreadM < 0.9025 * least)
+				{
+					pair.How = How.Snap;
+					if (LogJumps && deep && n >= 13 && _shrinkLogged < 150)
+					{
+						_shrinkLogged++;
+						Log.Write(LogChannel.General, "smooth: shrunk " + n + " vertices, owner " + _judgedOwner + ", texture " + _judgedTexture + ", spread before " + spreadA.ToString("0.####") + " after " + spreadB.ToString("0.####") + " middle " + spreadM.ToString("0.####") + ", shaken " + shaken + ", first before " + a[af].Position + " " + a[af + 1].Position + " " + a[af + 2].Position + ", first after " + b[bf].Position + " " + b[bf + 1].Position + " " + b[bf + 2].Position);
+					}
+				}
 			}
 		}
 

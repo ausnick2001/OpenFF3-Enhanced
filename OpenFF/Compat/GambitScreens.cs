@@ -125,10 +125,18 @@ namespace OpenFF.Client
 			{
 				List<Choice> first = new List<Choice> { new Choice { Name = "Remove", Help = "Empties this gambit's slot.", Remove = true, Colour = MenuColour.PaleYellow } };
 				first.Add(new Choice { Key = "attack", Name = "Attack", Help = "Attack the target with what is in hand (an ally too, to cure its confusion, say)." });
-				first.Add(new Choice { Key = "guard", Name = "Guard", Help = "Guard for the round; the target does not matter." });
+				List<int> has = GambitCommands.Commands(hero);
+				if (has.Contains(3)) first.Add(new Choice { Key = "guard", Name = "Guard", Help = "Guard for the round; the target does not matter." });
 				first.Add(new Choice { Key = "run", Name = "Run Away", Help = "Flee the battle." });
 				first.Add(new Choice { Opens = "magic", Name = "Use Magic", Help = "Cast a spell on the target - the ones " + name + " has not set shown greyed." });
 				first.Add(new Choice { Opens = "item", Name = "Use Item", Help = "Use an item on the target - the ones not in the bag shown greyed." });
+				// The commands of the hero's job (Steal, Jump, Check ...): the ones that need a foe only under a foe condition.
+				foreach (GambitCommands.Cmd c in GambitCommands.Table)
+				{
+					if (!has.Contains(c.Id)) continue;
+					if (c.Aim == GambitCommands.Aimed.Foe && side.HasValue && side.Value != GambitSide.Foe) continue;
+					first.Add(new Choice { Key = "cmd", Param = c.Id, Name = GambitCommands.Name(c.Id), Help = c.Help + (c.Aim == GambitCommands.Aimed.Foe ? " (on a foe)" : "") });
+				}
 				return first;
 			}
 			List<Choice> result = new List<Choice>();
@@ -246,6 +254,7 @@ namespace OpenFF.Client
 				case "attack": return "Attack the target with what is in hand.";
 				case "guard": return "Guard for the round.";
 				case "run": return "Flee the battle.";
+				case "cmd": return GambitCommands.Find(rule.ActionParam)?.Help ?? "";
 				case "magic": try { return Game.Magic.Find(rule.ActionParam)?.Caption ?? ""; } catch (Exception) { return ""; }
 				case "item": try { return Game.Items.Find(rule.ActionParam)?.Caption ?? ""; } catch (Exception) { return ""; }
 			}
@@ -479,7 +488,7 @@ namespace OpenFF.Client
 			Gambit current = slots[slot];
 			_choices = Choices();
 			int at = GambitEditor.PickingAction
-				? _choices.FindIndex(c => current.Action == "magic" || current.Action == "item" ? c.Opens == current.Action : !c.Remove && c.Opens == null && c.Key == current.Action)
+				? _choices.FindIndex(c => current.Action == "magic" || current.Action == "item" ? c.Opens == current.Action : !c.Remove && c.Opens == null && c.Key == current.Action && (current.Action != "cmd" || c.Param == current.ActionParam))
 				: _choices.FindIndex(c => !c.Remove && c.Key == current.Condition && c.Param == current.ConditionParam);
 			ShowList(at);
 		}

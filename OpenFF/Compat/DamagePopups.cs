@@ -74,7 +74,39 @@ namespace OpenFF.Client
 			public float StaggerSec;
 			public float Elapsed;
 			public float TotalDuration;
+			/// <summary>1 a weak point was hit (bounces higher), -1 the foe resisted (bounces low), 0 neither.</summary>
+			public int Affinity;
 		}
+
+		// ---- weak points and resistances ----
+		// The formulas note what each hit's element did to its target (NoteAffinity); the popup the hit makes takes it (ConsumeAffinity).
+		private static readonly Dictionary<int, (int Value, long At)> _noted = new Dictionary<int, (int, long)>();
+		private static int _pending;
+
+		/// <summary>What the element of a hit did to the target: each factor is the game's own (2 weak, 1 normal, 0 resisted - half damage); a weapon's two factors multiply.</summary>
+		public static void NoteAffinity(GlobalScope.btl.BaseBattleCharacter target, int a, int b = 1)
+		{
+			if (target == null || !Qol.S.WeaknessColours) return;
+			float m = (a == 0 ? 0.5f : a) * (b == 0 ? 0.5f : b);
+			_noted[target.battleCharacterId()] = (m > 1.01f ? 1 : m < 0.99f ? -1 : 0, Environment.TickCount64);
+			Log.Write(LogChannel.General, "popups: element hit on " + target.battleCharacterId() + ": " + (m > 1.01f ? "weak" : m < 0.99f ? "resisted" : "normal"));
+		}
+
+		/// <summary>The popup about to be made for this target takes what was noted for it (a foe's only; a note older than twenty seconds is stale).</summary>
+		public static void ConsumeAffinity(int targetId)
+		{
+			_pending = 0;
+			if (!_noted.TryGetValue(targetId, out (int Value, long At) n)) { if (Qol.S.WeaknessColours) Log.Write(LogChannel.General, "popups: a number for " + targetId + " with no note"); return; }
+			_noted.Remove(targetId);
+			Log.Write(LogChannel.General, "popups: a number for " + targetId + " takes a note " + (Environment.TickCount64 - n.At) + " ms old");
+			if (Environment.TickCount64 - n.At < 20000) _pending = n.Value;   // a spell calculates its damage when cast, the popup comes with its effect: seconds later
+		}
+
+		/// <summary>An action is over: any note left (a miss, a reflected spell, a number never made) is dropped, so it cannot colour the next one's.</summary>
+		public static void ClearNotes() { _noted.Clear(); _pending = 0; }
+
+		/// <summary>The party's own: whatever was noted for them is dropped (weak points are shown on foes).</summary>
+		public static void DropAffinity(int targetId) { _noted.Remove(targetId); _pending = 0; }
 
 		private static readonly List<Popup> Active = new List<Popup>();
 		private static int _nextId = 1;
@@ -93,21 +125,27 @@ namespace OpenFF.Client
 			string text = clamped.ToString();
 			bool still = !Qol.S.DamagePopupAnimated;   // "Original (upscaled)": all the digits together, as the game's own number moves
 			int colour = Math.Clamp(Qol.S.DamagePopupColour, 0, 2);
+			int mode = Qol.S.WeaknessMode;
+			int found = isHeal || mode == 0 ? 0 : _pending;
+			_pending = 0;
+			int affinity = mode == 1 || mode == 2 ? found : 0;   // the colour (modes 1 and 2)
+			int bounce = mode == 1 || mode == 3 ? found : 0;     // the bounce (modes 1 and 3)
 			byte ng = colour == 0 ? (byte)112 : colour == 1 ? (byte)255 : (byte)214;
 			byte nb = colour == 0 ? (byte)122 : colour == 1 ? (byte)255 : (byte)92;
 			return SpawnText(
 				text,
 				x480,
 				y320,
-				isHeal ? (byte)96 : (byte)255,
-				isHeal ? (byte)255 : ng,
-				isHeal ? (byte)132 : nb,
+				isHeal ? (byte)96 : affinity > 0 ? (byte)255 : affinity < 0 ? (byte)125 : (byte)255,
+				isHeal ? (byte)255 : affinity > 0 ? (byte)150 : affinity < 0 ? (byte)165 : ng,
+				isHeal ? (byte)132 : affinity > 0 ? (byte)30 : affinity < 0 ? (byte)230 : nb,
 				isHeal ? AnimStyle.HealFloat : AnimStyle.DamageBounce,
 				DamageSize(),
 				still ? 0f : Stagger,
 				still ? 0.74f : DamageHoldEnd,
 				extraTracking480: 1.2f,
-				centerX: true);
+				centerX: true,
+				affinity: bounce);
 		}
 
 		/// <summary>Spawns a styled text popup (MISS, CRITICAL!, N HITS) at 480x320 virtual coordinates.</summary>
@@ -123,7 +161,8 @@ namespace OpenFF.Client
 			float staggerSec = 0.025f,
 			float holdEnd = HitTextHoldEnd,
 			float extraTracking480 = 1.0f,
-			bool centerX = false)
+			bool centerX = false,
+			int affinity = 0)
 		{
 			if (string.IsNullOrEmpty(text)) return 0;
 			if (!Qol.S.DamagePopupAnimated)
@@ -161,7 +200,8 @@ namespace OpenFF.Client
 				Style = style,
 				StaggerSec = staggerSec,
 				Elapsed = 0f,
-				TotalDuration = holdEnd + (text.Length - 1) * staggerSec
+				TotalDuration = holdEnd + (text.Length - 1) * staggerSec,
+				Affinity = affinity
 			});
 			return id;
 		}
@@ -242,21 +282,24 @@ namespace OpenFF.Client
 					float dx = 0f;
 					float dy = 0f;
 					int drawSize = pop.TextSize;
+					// A weak point bounces higher and snappier, a resisted hit low; the number's size stays.
+					float hopMul = pop.Affinity > 0 ? 1.6f : pop.Affinity < 0 ? 0.45f : 1f;
+					float hop1Duration = pop.Affinity > 0 ? Hop1Duration * 0.85f : Hop1Duration;
 
 					// Still popups ("Original (upscaled)") all move as the game's own do.
 					// The hit count just appears, where the game's own does: it never lifts, whatever the style.
 					switch (pop.Style == AnimStyle.HitsSlideIn ? AnimStyle.HitsSlideIn : animated ? pop.Style : AnimStyle.OriginalPop)
 					{
 						case AnimStyle.DamageBounce:
-							if (t < Hop1Duration)
+							if (t < hop1Duration)
 							{
-								float u = t / Hop1Duration;
-								dy = -Hop1Height * MathF.Sin(MathF.PI * u);
+								float u = t / hop1Duration;
+								dy = -Hop1Height * hopMul * MathF.Sin(MathF.PI * u);
 							}
-							else if (t < Hop1Duration + Hop2Duration)
+							else if (t < hop1Duration + Hop2Duration)
 							{
-								float u = (t - Hop1Duration) / Hop2Duration;
-								dy = -Hop2Height * MathF.Sin(MathF.PI * u);
+								float u = (t - hop1Duration) / Hop2Duration;
+								dy = -Hop2Height * hopMul * MathF.Sin(MathF.PI * u);
 							}
 							break;
 
@@ -286,7 +329,7 @@ namespace OpenFF.Client
 						}
 
 						case AnimStyle.OriginalPop:
-							dy = OriginalPopOffset(t);
+							dy = OriginalPopOffset(t) * hopMul;
 							break;
 
 						case AnimStyle.HitsSlideIn:

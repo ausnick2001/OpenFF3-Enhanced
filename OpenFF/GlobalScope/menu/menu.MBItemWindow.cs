@@ -652,6 +652,9 @@ internal static partial class GlobalScope
 				return iconX + OpenFF.Client.SteamCells.CellRight(icon, 45, 12) + 1;
 			}
 
+			/// <summary>The white spell orb in a menu list (the Learn screen), not in battle.</summary>
+			private static bool OrbSmall(itm.CATEGORY category) => category == itm.CATEGORY.CATEGORY_MAGIC && !MenuManager.getSingleton().battleMode();
+
 			public void CreateItemTypeIcon(dgs.DGSMessageManager pm, dgs.msg.CMessageMng.MSF_HANDLE_KIND _msfHandle, int x, int y, int tItemNo, int indexNo)
 			{
 				short num = itm.ItemManager.instance().itemParameter((short)tItemNo).system();
@@ -678,6 +681,13 @@ internal static partial class GlobalScope
 						mIType[indexNo].mgIcon.SetCell(45);
 						break;
 					}
+					if (OrbSmall(cATEGORY))
+					{
+						int orb = FX32_CONST(0.648f);
+						mIType[indexNo].mgIcon.SetScaleF(orb, orb);
+						mIType[indexNo].mgIcon.SetPositionI(mIType[indexNo].pos.vx + 3, mIType[indexNo].pos.vy + 2);
+					}
+					else
 					mIType[indexNo].mgIcon.SetPositionI(mIType[indexNo].pos.vx, mIType[indexNo].pos.vy);
 					mIType[indexNo].mgIcon.SetShow(show: true);
 					mIType[indexNo].mgIcon.SetPriority(1);
@@ -710,6 +720,13 @@ internal static partial class GlobalScope
 					}
 					else
 					mIType[indexNo].mgIcon3d.SetPositionI(mIType[indexNo].pos.vx - 4, mIType[indexNo].pos.vy);
+				}
+				else if (OrbSmall(cATEGORY))
+				{
+					// The Learn list's white orb: drawn smaller and centred in its row, as in the magic shop.
+					int orb = FX32_CONST(0.648f);
+					mIType[indexNo].mgIcon3d.SetScaleF(orb, orb);
+					mIType[indexNo].mgIcon3d.SetPositionI(mIType[indexNo].pos.vx + 3, mIType[indexNo].pos.vy + 2);
 				}
 				else
 				{

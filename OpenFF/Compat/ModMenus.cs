@@ -150,7 +150,8 @@ namespace OpenFF.Client
 			try
 			{
 				XDocument doc = MenuXbn.ToXml((byte[])bytes);
-				bool rowed = BattleMagicRows.Apply(file, doc);   // the battle magic list's fourth row
+				bool rowed = BattleMagicRows.Apply(file, doc);
+				rowed |= InnPrompt.Apply(file, doc);   // the inn's question and Gil box, made to fit
 				// A damaged file - a frame's count of what it holds that is not what it holds (a menu file rewritten in the game's
 				// folder) - is read by what it holds and handed to the game mended, mods or none: read as it is, the game's own reader
 				// put frames' behaviours on the wrong frames, and the Job screen crashed on a row with none.

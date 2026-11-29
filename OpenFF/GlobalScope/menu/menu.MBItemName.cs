@@ -194,7 +194,7 @@ internal static partial class GlobalScope
 					}
 					else
 					{
-						num += 16;
+						num += (short)(16 + OpenFF.Client.BattleMagicRows.MenuEquipNameShift(ownerMedget));
 					}
 					num2 += (short)((ownerMedget.height() - 12) / 2);
 					message.get().setPosition(num, num2, erase: true);

@@ -35,6 +35,10 @@ namespace OpenFF.Client
 			public bool Boss;
 			/// <summary>Loses this round - a back attack takes the heroes' turns, a pre-emptive strike the monsters': not on the bar.</summary>
 			public bool Skipped;
+			/// <summary>The most actions left this monster showed while it was acting (0: it has not begun).</summary>
+			public int Seen;
+			/// <summary>Down (fallen or turned to stone) when the round began, or fallen at any point before its turn: it has no turn this round even if revived meanwhile.</summary>
+			public bool Down;
 		}
 
 		/// <summary>The round's order, fastest first, and how far along it the round is.</summary>
@@ -120,13 +124,13 @@ namespace OpenFF.Client
 					if (c == null) continue;
 					if (c is btl.BattlePlayer hero)
 					{
-						Round.Add(new Entry { Who = c, Hero = true, Slot = hero.playerId(), Job = hero.player().jobManager().nowJob(), Skipped = opening == btl.BATTLE_OPENING_TYPE.BACK_ATTACK });
+						Round.Add(new Entry { Who = c, Down = IsDown(c), Hero = true, Slot = hero.playerId(), Job = hero.player().jobManager().nowJob(), Skipped = opening == btl.BATTLE_OPENING_TYPE.BACK_ATTACK });
 					}
 					else if (c is btl.BattleMonster monster)
 					{
 						int slot = 0;
 						for (int k = 0; k < 6; k++) if (monsters.battleMonster(k) == monster) { slot = k; break; }
-						Round.Add(new Entry { Who = c, Hero = false, Index = place[slot], Boss = slot == boss, Skipped = opening == btl.BATTLE_OPENING_TYPE.INITIATLVE_ATTACK });
+						Round.Add(new Entry { Who = c, Down = IsDown(c), Hero = false, Index = place[slot], Boss = slot == boss, Skipped = opening == btl.BATTLE_OPENING_TYPE.INITIATLVE_ATTACK });
 					}
 				}
 			}
@@ -141,6 +145,40 @@ namespace OpenFF.Client
 		public static void Advance()
 		{
 			Next++;
+			foreach (Entry e in Round) if (!e.Down && IsDown(e.Who)) e.Down = true;   // fell during that action: their chance to act this round is gone, revived or not
+			DamagePopups.ClearNotes();   // what a hit did to its target is for that action's numbers only
+		}
+
+		/// <summary>How many turns this one has in its place in the order: a monster that acts more than once (most bosses act twice) holds its place for each, the one acting now by what it has left.</summary>
+		internal static int Actions(Entry e, bool current)
+		{
+			if (e == null || e.Hero) return 1;
+			try
+			{
+				if (e.Who is btl.BattleMonster m)
+				{
+					int total = Math.Max(1, (int)m.monster().actionNumber());
+					if (!current) return total;
+					int left = (int)m.actionNumber();
+					if (left > 0) { e.Seen = left; return Math.Min(left, total); }
+					return e.Seen > 0 ? 1 : total;   // begun and spent its last action: only the one it is finishing; not begun: all of them
+				}
+			}
+			catch (Exception) { }
+			return 1;
+		}
+
+		private static bool IsDown(btl.BaseBattleCharacter c)
+		{
+			try { return c.condition().isDeath() || c.condition().isStone(); }
+			catch (Exception) { return false; }
+		}
+
+		/// <summary>Whether this character has lost its turn this round: down when the round began, or fallen since before acting (a hero revived mid-round is not asked for a command).</summary>
+		public static bool DownAtStart(btl.BaseBattleCharacter c)
+		{
+			foreach (Entry e in Round) if (e.Who == c) { if (!e.Down && IsDown(c)) e.Down = true; return e.Down; }
+			return false;
 		}
 
 		/// <summary>Whether this one is still to act: not losing the round (back attack, pre-emptive strike), up, not fallen, not run.</summary>
@@ -148,7 +186,7 @@ namespace OpenFF.Client
 		{
 			try
 			{
-				return !e.Skipped && e.Who != null && e.Who.isEnable() && !e.Who.flag(btl.PLAYER_FLAG.PF_DEAD) && !e.Who.flag(btl.PLAYER_FLAG.PF_ESCAPE);
+				return !e.Skipped && !e.Down && e.Who != null && e.Who.isEnable() && !IsDown(e.Who) && !e.Who.flag(btl.PLAYER_FLAG.PF_DEAD) && !e.Who.flag(btl.PLAYER_FLAG.PF_ESCAPE);
 			}
 			catch (Exception) { return false; }
 		}
@@ -161,6 +199,8 @@ namespace OpenFF.Client
 		// In the game's 480 x 320 units: a tile, the gap between tiles, the right margin, the top of the column, the
 		// shift of the one acting now. The party's box starts near y 254, so ten tiles fit above it.
 		private const float Tile = 20f, Gap = 2f, Margin = 6f, Top = 12f, Proud = 5f;
+		/// <summary>The top of the column: lower, clear of the buttons along the top of the target screen (All / Player: 40 units high at the game's menu size, drawn a little shorter), when the menu's Touch buttons is on.</summary>
+		private static float TopY => Qol.TouchButtons ? Math.Max(Top, 36f * BattleSizing.Box + 3f) : Top;
 		private const int TextSize = 9;
 
 		private SpriteBatch _batch;
@@ -269,9 +309,13 @@ namespace OpenFF.Client
 			if (!(GlobalScope.m_Graphics is GlobalScope.Graphics graphics) || !TrueTypeText.Enabled) return;
 
 			List<TurnOrder.Entry> shown = new List<TurnOrder.Entry>();
+			List<bool> again = new List<bool>();   // a tile that repeats the one before it: the same monster's next action
 			for (int i = TurnOrder.Next; i < TurnOrder.Round.Count; i++)
 			{
-				if (TurnOrder.Standing(TurnOrder.Round[i])) shown.Add(TurnOrder.Round[i]);
+				TurnOrder.Entry entry = TurnOrder.Round[i];
+				if (!TurnOrder.Standing(entry)) continue;
+				int turns = TurnOrder.Actions(entry, i == TurnOrder.Next);
+				for (int k = 0; k < turns && shown.Count < 12; k++) { shown.Add(entry); again.Add(k > 0); }
 			}
 			if (shown.Count == 0) return;
 
@@ -281,7 +325,7 @@ namespace OpenFF.Client
 			Rectangle Place(int n)
 			{
 				float x = 480f - Margin - Tile - (n == 0 ? Proud : 0f);
-				float y = Top + n * (Tile + Gap);
+				float y = TopY + n * (Tile + Gap);
 				return new Rectangle((int)(x * sx), (int)(y * sy), (int)(Tile * sx), (int)(Tile * sy));
 			}
 
@@ -323,7 +367,7 @@ namespace OpenFF.Client
 				}
 				if (plain || n == 0) Ui.Frame(_batch, new Rectangle(r.X - 1, r.Y - 1, r.Width + 2, r.Height + 2), edge, Math.Max(1, (int)Math.Round(sx * (n == 0 ? 0.9f : 0.5f))));
 				// The target hand is on this one: the game's hand beside it, its fingertip at the tile.
-				if (TurnOrder.Aimed(e.Who)) UiTheme.HandAt(_batch, r.X - 2f * sx, r.Y + r.Height / 2f, Tile * 0.65f * sx);
+				if (!again[n] && TurnOrder.Aimed(e.Who)) UiTheme.HandAt(_batch, r.X - 2f * sx, r.Y + r.Height / 2f, Tile * 0.65f * sx);
 			}
 			_batch.End();
 
@@ -341,7 +385,7 @@ namespace OpenFF.Client
 				int size = e.Boss ? TextSize - 3 : TextSize;
 				while (e.Boss && size > 4 && TrueTypeText.Width(text, size) / TextSpaceWidth * 480f > Tile - 6f) size--;   // the word sits inside the square
 				float x480 = 480f - Margin - Tile - (n == 0 ? Proud : 0f);
-				float y320 = Top + n * (Tile + Gap);
+				float y320 = TopY + n * (Tile + Gap);
 				float width = TrueTypeText.Width(text, size) / TextSpaceWidth * 480f;
 				float tx = (x480 + (Tile - width) / 2f) / 480f * TextSpaceWidth;
 				float ty = (y320 + Tile / 2f - size * 320f / 480f * 0.9f) / 320f * TextSpaceHeight;

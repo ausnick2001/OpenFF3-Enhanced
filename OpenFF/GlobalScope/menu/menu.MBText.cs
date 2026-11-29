@@ -439,6 +439,7 @@ internal static partial class GlobalScope
 					message.setDisplaySpeed(byte.MaxValue);
 					message.setDisplayWait(0);
 					if (OpenFF.Client.BattleMagicRows.LabelScreen) OpenFF.Client.BattleMagicRows.Letter(message);
+					OpenFF.Client.InnPrompt.Letter(ownerMedget, message);
 					mbtSetAlignment();
 					if (xbnNodeList.size() > 4)
 					{

@@ -165,6 +165,7 @@ namespace OpenFF.Client
 				// The HD textures, offered on the title when no mod carries them (TexturesScreen).
 				TexturesScreen.Attach(game);
 				HdTextures.CheckAtStart();
+				HdTextures.UpdateAtStart();   // a newer revision of an installed pack: its changed files, quietly
 
 				// Notices over the game (ABP won, an ability learned, what a mod posts) and the
 				// Abilities menu for heroes on the mastery progression.

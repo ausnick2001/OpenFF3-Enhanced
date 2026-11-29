@@ -23,6 +23,18 @@ python Tools/make-texture-pack.py --mod "mods/FF3 HD Textures" --portraits "mods
 
 Every part is checked against the SHA-256 in `pack.json` before anything is unpacked. The pack is unpacked in `mods\.hd-textures-staging` (a dot folder is not a mod) and moved to `mods\FF3 HD Textures` whole, so a failed or cancelled download leaves nothing half-installed.
 
+## Updating an installed pack (without re-uploading it)
+
+A small fix to a few pack files does not need the 1.6 GB zip again. `Tools/make-texture-update.py` writes `hd-textures-update-<revision>.zip` (the changed files, as paths under the mod's folder, e.g. `textures/n541-mouth-6.png`) and `pack-update.json` (revision, size, SHA-256). Attach both to the same `hd-textures` release (replace the old `pack-update.json`).
+
+```
+python Tools/make-texture-update.py --revision 2 --out C:\FF3\texture-update --base "<mods>\FF3 HD Textures" textures/n541-mouth-6.png textures/n541-mouth-7.png ...
+```
+
+At every start (`HdTextures.UpdateAtStart`) the game reads `pack-update.json` beside `pack.json`. If the installed pack's revision (`pack-installed.json` in the mod's folder; 1 when it has none, so every pack from before updates counts as revision 1) is lower, it downloads the zip in the background, checks the SHA-256, copies the files over the installed ones and writes the new revision. Nothing is shown; a failure is only logged and tried again next start. A later update must list ALL the files changed since revision 1 and take the next number, because a player on revision 1 goes straight to the newest. Nothing happens when the pack is not installed, with `--no-textures-prompt`, or for FF4. Revision 2 = the Princess Sara (n541) mouth pictures. If the full pack is ever rebuilt, put the changed files in it and give `pack.json` `"revision": N` so a fresh install is not updated again.
+
+Test: `--textures-url=C:\FF3\texture-update\pack.json` reads `pack-update.json` from the same folder (a `pack.json` there is only needed for the full download; the update alone uses `--textures-update-url=<path or URL>`).
+
 ## Testing it without GitHub
 
 Point the game at the output folder: `"OpenFF3 Enhanced.exe" --get-textures --textures-url=C:\path\to\textures\pack.json`. The parts are read from beside `pack.json`. To see a real first install, rename your `mods` folder out of the way first, and put it back afterwards (delete the new `mods\FF3 HD Textures` first). `--update-throttle=<KB/s>` slows the download to see the progress bar.

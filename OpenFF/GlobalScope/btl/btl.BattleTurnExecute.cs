@@ -210,6 +210,10 @@ internal static partial class GlobalScope
 					{
 						return false;   // the fight is won: nothing to ask
 					}
+					if (OpenFF.Client.TurnOrder.DownAtStart(hero))
+					{
+						return false;   // down when the round began (revived since): the game asked no command of them, so this round they have no turn
+					}
 					int slot = setupPlayer_.slotOf(B, hero);
 					if (slot < 0 || !setupPlayer_.isCommand(hero))
 					{

@@ -23,6 +23,22 @@ internal static partial class GlobalScope
 
 			protected sys2d.Cell cell_ = new sys2d.Cell();
 
+			// Drawn smaller than the game's own size, kept centred on the same spot (1.0 = unchanged).
+			private float shrink_ = 1f;
+
+			public void mbSetShrink(float s)
+			{
+				shrink_ = s;
+				int v = FX32_CONST(s);
+				cell_.SetScaleF(v, v);
+				cell_.SetPositionI(ownerMedget.x() + ShrinkOffset(), ownerMedget.y() + ShrinkOffset());
+			}
+
+			private int ShrinkOffset()
+			{
+				return (int)System.Math.Round(8f * (1f - shrink_));
+			}
+
 			~MBIcon()
 			{
 			}
@@ -42,7 +58,7 @@ internal static partial class GlobalScope
 
 			public override void bmPostInitialize(Medget M)
 			{
-				cell_.SetPositionI(ownerMedget.x(), ownerMedget.y());
+				cell_.SetPositionI(ownerMedget.x() + ShrinkOffset(), ownerMedget.y() + ShrinkOffset());
 			}
 
 			public override void bmBehave(Medget M)
@@ -80,7 +96,7 @@ internal static partial class GlobalScope
 
 			public override void mbSetPosition(short x, short y)
 			{
-				cell_.SetPositionI(x, y);
+				cell_.SetPositionI(x + ShrinkOffset(), y + ShrinkOffset());
 			}
 
 			public new static int classIdentifier()

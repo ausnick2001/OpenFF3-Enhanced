@@ -149,6 +149,7 @@ namespace OpenFF.Client
 			{
 				Gambit rule = rules[i];
 				if (!rule.On || !Gambits.Conditions.TryGetValue(rule.Condition, out GambitCondition condition)) continue;
+				if (!GambitCommands.Allowed(player, rule)) continue;   // Guard or a job command the hero does not have (now): passed over
 				IEnumerable<GambitTarget> side = condition.Side == GambitSide.Foe ? foes : condition.Side == GambitSide.Ally ? allies : (self != null ? new[] { self } : Enumerable.Empty<GambitTarget>());
 				foreach (GambitTarget target in condition.Find(side, rule.ConditionParam))
 				{
@@ -252,6 +253,8 @@ namespace OpenFF.Client
 					player.setActionId(3);
 					player.clearTargetId();
 					return true;
+				case "cmd":
+					return GambitCommands.Commit(player, system, rule.ActionParam, target);
 				case "run":
 					player.setActionId(2);
 					player.clearTargetId();
@@ -265,7 +268,7 @@ namespace OpenFF.Client
 		}
 
 		/// <summary>One target, and the side it is on (the game retargets a fallen one by it).</summary>
-		private static void Aim(btl.BattlePlayer player, GambitTarget target)
+		internal static void Aim(btl.BattlePlayer player, GambitTarget target)
 		{
 			player.clearTargetType();
 			player.clearTargetId();

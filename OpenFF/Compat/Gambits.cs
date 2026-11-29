@@ -132,6 +132,7 @@ namespace OpenFF.Client
 			Action("magic", "Magic", id => SpellName(id) ?? ("spell " + id));
 			Action("item", "Item", id => ItemName(id) ?? ("item " + id));
 			Action("run", "Run Away", _ => "Run Away");
+			Action("cmd", "Command", id => GambitCommands.Name(id));   // a job command: Steal, Jump, Check ... (the parameter is its id)
 		}
 
 		private static void Condition(string key, GambitSide side, string name, Func<IEnumerable<GambitTarget>, IEnumerable<GambitTarget>> find)

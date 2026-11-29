@@ -14,6 +14,8 @@ choice in `%LocalAppData%\OpenFF\launch.json`. These switches change that for on
 | `--test-bard` | FF3 test start: once the world is up, the first hero becomes a Bard with a harp in hand, to try the battle's Song list (use with `--save-dir`) |
 | `--opening=back` or `--opening=pre` | FF3 test: every battle opens as a back attack, or as a pre-emptive strike, whatever the odds (for the turn order bar) |
 | `--full-party` | FF3 test: once the world is up, the party is filled to four heroes (use with `--save-dir`) |
+| `--test-battle[=<party>[:<map>]]` | FF3 test: once the world is up, four Freelancers and a boss fight started at once (default the Altar Cave's Djinn: party 4, battle map 9) (use with `--save-dir`) |
+| `--spell=<name\|id>[,...]` | FF3 test: every hero learns these spells at the start (`fire`, `blizzard`, `sleep`, or a magic id) (use with `--save-dir`) |
 | `--drive=<file>` | Play a scripted key drive from inside the game (see [Drives](Drives/)) |
 | `--nomods` | Load no mod code |
 | `--no-achievements` | Leave Steam alone for this run: no achievements, and Steam doesn't show you in the game (`"achievements": false` in settings.json turns them off for good) |

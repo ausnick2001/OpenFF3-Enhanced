@@ -123,6 +123,7 @@ internal static partial class GlobalScope
 				}
 				int num9 = commonFormula.calcAttribute(num8, target.magicDefense().weakType(), target.physicsDefense().antiType());
 				OS_Printf("魔法属性効果 %d\n", num9);
+				OpenFF.Client.DamagePopups.NoteAffinity(target, num9);
 				int num10 = num + num2;
 				if (user.magicFlag(MAGIC_FLAG.MF_BAHAMUT))
 				{
@@ -355,6 +356,7 @@ internal static partial class GlobalScope
 				}
 				int num10 = commonFormula.calcAttribute(num9, target.magicDefense().weakType(), target.physicsDefense().antiType());
 				OS_Printf("魔法属性効果 %d\n", num10);
+				OpenFF.Client.DamagePopups.NoteAffinity(target, num8, num10);
 				int num11 = 0;
 				num11 = (num + num2 - num3 + num5 / 9 + num6 / 11) * num7 / 4096;
 				num11 = ((num10 != 0) ? (num11 * num10) : (num11 / 2));
@@ -667,6 +669,7 @@ internal static partial class GlobalScope
 				num11 |= attacker.handAttack(pl.HAND_TYPE.LEFT_HAND).attackType();
 				int num12 = commonFormula.calcAttribute(num11, target.magicDefense().weakType(), target.physicsDefense().antiType());
 				OS_Printf("魔法属性効果 %d\n", num12);
+				OpenFF.Client.DamagePopups.NoteAffinity(target, num10, num12);
 				int num13 = (num + num2 + num3 - num4 + (num6 + num7) / 2) * num8 / 4096;
 				num13 = ((num12 != 0) ? (num13 * num12) : (num13 / 2));
 				num13 = ((num10 != 0) ? (num13 * num10) : (num13 / 2));
@@ -866,6 +869,7 @@ internal static partial class GlobalScope
 				num5 |= attacker.handAttack(pl.HAND_TYPE.LEFT_HAND).attackType();
 				int num6 = commonFormula.calcAttribute(num5, target.magicDefense().weakType(), target.physicsDefense().antiType());
 				OS_Printf("魔法属性効果 %d\n", num6);
+				OpenFF.Client.DamagePopups.NoteAffinity(target, num6);
 				int num7 = num + num2 - num3 - num4;
 				num7 = ((num6 != 0) ? (num7 * num6) : (num7 / 2));
 				if (num7 <= 0)

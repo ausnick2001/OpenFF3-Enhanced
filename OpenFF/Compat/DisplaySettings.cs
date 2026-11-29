@@ -119,6 +119,9 @@ namespace OpenFF.Client
 			[JsonPropertyName("damagePopupColour")] public int DamagePopupColour { get; set; } = 0;
 			/// <summary>The damage popups' number size: 0 small, 1 medium, 2 large.</summary>
 			[JsonPropertyName("damagePopupSize")] public int DamagePopupSize { get; set; } = 1;
+			/// <summary>Damage popups show a weakness: 0 off, 1 colour and bounce, 2 colour only, 3 bounce only. A hit on a foe's weak point is orange and/or bounces higher, a resisted one steel blue and/or bounces low (the number's size stays).</summary>
+			[JsonPropertyName("weaknessMode")] public int WeaknessMode { get; set; }
+			[JsonIgnore] public bool WeaknessColours => WeaknessMode != 0;
 			/// <summary>The damage popups' shadow: 0 off, 1 light, 2 medium, 3 heavy (the retro look).</summary>
 			[JsonPropertyName("damagePopupShadow")] public int DamagePopupShadow { get; set; } = 2;
 			/// <summary>FF3's dialogue window with its text and the speaker's name, together (DialogueSizing): 0.6 to 1, 1 as the game draws it.</summary>
@@ -157,7 +160,7 @@ namespace OpenFF.Client
 			[JsonPropertyName("minimapSize")] public int MinimapSize { get; set; } = 0;
 			[JsonPropertyName("minimapZoom")] public int MinimapZoom { get; set; } = 2;
 			/// <summary>How much of the map the party uncovers with fog of war: 0 is 100% (as first made), up to 4, 200%.</summary>
-			[JsonPropertyName("minimapSee")] public int MinimapSee { get; set; } = 4;
+			[JsonPropertyName("minimapArea")] public int MinimapSee { get; set; } = 2;   // index into Minimap.Areas (50% .. 150%); 2 = 100%. Named anew when the scale changed, so an old saved index is not read as a new one
 			/// <summary>A solid map; false lets the game show through.</summary>
 			[JsonPropertyName("minimapOpaque")] public bool MinimapOpaque { get; set; }
 			/// <summary>A marker on each chest not yet opened.</summary>

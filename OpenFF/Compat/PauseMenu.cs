@@ -384,7 +384,7 @@ namespace OpenFF.Client
 		}
 
 		/// <summary>A row shown greyed and passed over: the window size while the window is borderless (it draws at the desktop's size).</summary>
-		private bool RowDisabled(int row) => (_page == Page.Settings && row == 1 && DisplaySettings.Current.Mode == "borderless") || (_page == Page.Popups && row >= 1 && row <= 3 && !Qol.S.BouncyDamagePopups) || (_page == Page.BattleMenus && row == 7 && HealthBars.Mode == HealthBars.Off);
+		private bool RowDisabled(int row) => (_page == Page.Settings && row == 1 && DisplaySettings.Current.Mode == "borderless") || (_page == Page.Popups && row >= 1 && row <= 4 && !Qol.S.BouncyDamagePopups) || (_page == Page.BattleMenus && row == 7 && HealthBars.Mode == HealthBars.Off);
 
 		private int Rows()
 		{
@@ -651,8 +651,8 @@ namespace OpenFF.Client
 
 		// ---- damage popups ----
 
-		// Style, Colour, Size, Shadow, Back.
-		private const int PopupRows = 5;
+		// Style, Colour, Size, Shadow, Weakness, Back.
+		private const int PopupRows = 6;
 		private static readonly string[] PopupColours = { "Red", "White", "Gold" };
 		private static readonly string[] DescriptionNames = { "Off", "Minimal", "On" };
 		private static readonly string[] PopupStyleNames = { "Original (upscaled)", "Bouncy", "Original" };
@@ -661,8 +661,14 @@ namespace OpenFF.Client
 		private static int PopupStyle(DisplaySettings.QolSettings q) => !q.BouncyDamagePopups ? 2 : q.DamagePopupAnimated ? 1 : 0;
 
 		/// <summary>The page's note for a row: what Colour and Size change, else what Bouncy is, or that the game's own sprites cannot be changed.</summary>
-		private static string PopupNote(int row) => row == 1 ? "Changes the colour of the damage numbers" : row == 2 ? "Changes the size of the damage numbers" : !Qol.S.BouncyDamagePopups ? "Uses the game's native textures, cannot be customised" : Qol.S.DamagePopupAnimated ? "FF3 NES / FF6-style staggered bouncy damage, hit, critical and miss popups" : "";
+		private static string PopupNote(int row) => row == 1 ? "Changes the colour of the damage numbers" : row == 2 ? "Changes the size of the damage numbers" : row == 4 ? WeaknessNote(Qol.S.WeaknessMode) : !Qol.S.BouncyDamagePopups ? "Uses the game's native textures, cannot be customised" : Qol.S.DamagePopupAnimated ? "FF3 NES / FF6-style staggered bouncy damage, hit, critical and miss popups" : "";
 		private static readonly string[] PopupSizes = { "Small", "Medium", "Large" };
+		private static readonly string[] WeaknessNames = { "Off", "On", "Numbers only", "Bounce only" };
+
+		private static string WeaknessNote(int mode) => mode == 1 ? "Orange + higher bounce = enemy weakness. Blue + lower bounce = resisted"
+			: mode == 2 ? "Orange = enemy weakness, blue = resisted"
+			: mode == 3 ? "High bounce = enemy weakness, low bounce = resisted"
+			: "Damage colour and/or bounce shows if an enemy is weak to or resists a hit";
 
 		private void ChangePopups(int row, int by, bool confirm)
 		{
@@ -690,6 +696,10 @@ namespace OpenFF.Client
 					Qol.Changed("damage popup shadow " + ShadowName(q.DamagePopupShadow > 0, q.DamagePopupShadow).ToLowerInvariant());
 					break;
 				case 4:
+					q.WeaknessMode = ((Math.Clamp(q.WeaknessMode, 0, 3) + by) % 4 + 4) % 4;
+					Qol.Changed("weakness " + WeaknessNames[q.WeaknessMode].ToLowerInvariant());
+					break;
+				case 5:
 					if (confirm) { _page = Page.Text; _selected = 6; _note = ""; DisplaySettings.Current.Save(); }
 					return;
 			}
@@ -712,7 +722,7 @@ namespace OpenFF.Client
 
 		private static readonly string[] MapSizes = { "Small", "Medium", "Large" };
 		private static readonly string[] MapZooms = { "50%", "75%", "100%", "150%", "200%" };
-		private static readonly string[] MapAreas = { "100%", "125%", "150%", "175%", "200%" };
+		private static readonly string[] MapAreas = { "50%", "75%", "100%", "125%", "150%" };
 
 		private void ChangeMap(int row, int by, bool confirm)
 		{
@@ -977,6 +987,7 @@ namespace OpenFF.Client
 						case 1: icon = UiTheme.Icon.Adjustment; return Kind.Stepper;
 						case 2: icon = UiTheme.Icon.WindowSize; return Kind.Stepper;
 						case 3: icon = UiTheme.Icon.Window; return Kind.Stepper;
+						case 4: icon = UiTheme.Icon.Quality; return Kind.Stepper;
 						default: icon = UiTheme.Icon.Back; return Kind.None;
 					}
 				case Page.Map:
@@ -1361,6 +1372,7 @@ namespace OpenFF.Client
 						case 1: label = "Colour"; value = PopupColours[Math.Clamp(q.DamagePopupColour, 0, 2)]; return;
 						case 2: label = "Size"; value = PopupSizes[Math.Clamp(q.DamagePopupSize, 0, 2)]; return;
 						case 3: label = "Shadow"; value = ShadowName(q.DamagePopupShadow > 0, q.DamagePopupShadow); return;
+						case 4: label = "Weakness"; value = WeaknessNames[Math.Clamp(q.WeaknessMode, 0, 3)]; return;
 						default: label = "Back"; return;
 					}
 				}

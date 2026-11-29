@@ -30,13 +30,14 @@ namespace OpenFF.Client
 	internal sealed class Minimap : DrawableGameComponent
 	{
 		private const int CellFx = 2 * 4096;        // a cell is 2 units
-		private const int SeeCells = 6;             // how near the party must have been for a cell to be shown, with fog of war (at 100%)
-		public static readonly float[] Areas = { 1f, 1.25f, 1.5f, 1.75f, 2f };   // the area uncovered, times SeeCells
+		private const int SeeCells = 12;            // how near the party must have been for a cell to be shown, with fog of war (at 100%)
+		public static readonly float[] Areas = { 0.5f, 0.75f, 1f, 1.25f, 1.5f };   // the area uncovered, times SeeCells
 		private int _see = SeeCells;
 		private const int ViewCells = 55;           // cells shown each way from the party
 		private const int RecheckCells = 14;        // how far from the party walls are looked at again
 		private const int Pad = ViewCells + 2;         // the picture's margin, so the shown part is always inside it
 		private const int Budget = 48;              // cells probed each frame
+		private const int FillAhead = 10;           // with fog of war, the fill goes this many cells past what the party can see, and no further until it comes near
 		private const int ReachCells = 160;         // how far the fill goes from where the map was entered
 		private const int RecheckEvery = 150;       // frames before a wall is probed again (a passage may have opened)
 		private const int WallRadiusFx = 12288;     // the party's radius, as the character's wall test
@@ -52,6 +53,8 @@ namespace OpenFF.Client
 
 		private readonly Dictionary<long, Cell> _cells = new Dictionary<long, Cell>();
 		private readonly Queue<(int cx, int cz)> _frontier = new Queue<(int, int)>();
+		private readonly List<(int cx, int cz)> _deferred = new List<(int, int)>();   // floor cells too far from the party to fill from now, with fog of war: taken up again when the party comes near
+		private int _fillX = int.MinValue, _fillZ;
 		private readonly List<(int dx, int dz)> _order = new List<(int, int)>();   // offsets nearest first, for the wall re-checks
 		private string _stage;
 		private int _frame, _recheckAt, _lastSet;
@@ -147,7 +150,7 @@ namespace OpenFF.Client
 		{
 			_stage = stage;
 			_memory = Recall(stage);
-			_cells.Clear(); _frontier.Clear(); _seenX = int.MinValue;
+			_cells.Clear(); _frontier.Clear(); _deferred.Clear(); _fillX = int.MinValue; _seenX = int.MinValue;
 			_haveFixed = false; _recheckAt = 0;
 			_startX = CellOf(px); _startZ = CellOf(pz);
 			_minX = _maxX = _startX; _minZ = _maxZ = _startZ;
@@ -333,10 +336,34 @@ namespace OpenFF.Client
 				_frontier.Enqueue((pcx, pcz));
 			}
 
+			// With fog of war only what is near the party is ever shown, so the fill is kept to the party's surroundings: a single queue
+			// spreading over the whole floor from where the map began left the party's own new cells waiting at the back of it, and the
+			// map there stayed bare. Cells past the reach wait aside and join the queue again when the party comes near.
+			int reach = _see + FillAhead;
+			bool limit = Qol.MinimapFog;
+			if (pcx != _fillX || pcz != _fillZ)
+			{
+				_fillX = pcx; _fillZ = pcz;
+				for (int i = _deferred.Count - 1; i >= 0; i--)
+				{
+					(int dcx, int dcz) = _deferred[i];
+					if (Math.Max(Math.Abs(dcx - pcx), Math.Abs(dcz - pcz)) > reach) continue;
+					_frontier.Enqueue((dcx, dcz));
+					_deferred[i] = _deferred[_deferred.Count - 1];
+					_deferred.RemoveAt(_deferred.Count - 1);
+				}
+			}
+
+			// The fill only goes ReachCells from where the map began; the party walking out of that square left its own surroundings
+			// outside the fill (only the cell it stood on was ever found, so the map there showed specks, and a way out nearby was not
+			// marked) until the floor was entered again. So the square is moved to the party before it gets near the edge.
+			if (Math.Abs(pcx - _startX) > ReachCells - 40 || Math.Abs(pcz - _startZ) > ReachCells - 40) { _startX = pcx; _startZ = pcz; }
+
 			int budget = Budget;
 			while (budget > 0 && _frontier.Count > 0)
 			{
 				(int cx, int cz) = _frontier.Dequeue();
+				if (limit && Math.Max(Math.Abs(cx - pcx), Math.Abs(cz - pcz)) > reach) { _deferred.Add((cx, cz)); continue; }
 				Cell from = _cells[Key(cx, cz)];
 				// The four ways along the axes first, then the diagonals, which only go between two cells the party could walk
 				// (a wall one cell thick on a slant must not be squeezed through, or the fill leaks into rooms beyond it).

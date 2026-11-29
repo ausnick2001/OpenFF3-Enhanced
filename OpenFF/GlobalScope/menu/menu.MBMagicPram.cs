@@ -230,6 +230,7 @@ internal static partial class GlobalScope
 			/// <summary>PORT: how many rows of spells the list really has on show (three cells a row): the game assumes four, but the Steam layout's panel holds three.</summary>
 			/// <summary>PORT: 0.75 when the battle list has four rows in the room of three (its letters and icons a quarter smaller); 1 as the game draws it.</summary>
 			private float rowK = 1f;
+			private const float OrbK = 0.9f;
 
 			private int LineLift(Medget m) => (int)((m.height() - 12f * rowK) / 2f) + (rowK != 1f ? OpenFF.Client.BattleMagicRows.EdgeNudge(m, 3) : 0);
 
@@ -784,7 +785,9 @@ internal static partial class GlobalScope
 				mIType[indexNo].pos.vy = (short)y;
 				// PORT: Steam's school icons are drawn 19 wide (the phone's cell over Steam's sheet) and the name starts
 				// 16 in: at three quarters the icon sits in its place beside the name instead of over its first letter.
-				int iconScale = OpenFF.Client.SteamCells.SteamFf3 ? FX32_CONST(0.75f * rowK) : ds.S32toFX32(1);
+				int iconScale = OpenFF.Client.SteamCells.SteamFf3 ? FX32_CONST(0.75f * rowK * OrbK) : ds.S32toFX32(1);
+				// The orb is drawn 10% smaller (OrbK) and kept where its middle was: the list cells are compact and it looked too big in them.
+				int orbShift = OpenFF.Client.SteamCells.SteamFf3 ? (int)Math.Round(0.75f * rowK * (1f - OrbK) * 21.7f / 2f) : 0;
 				if (MenuManager.getSingleton().GetUsingMenuType() == 1)
 				{
 					mIType[indexNo].mgIcon.copy(MenuManager.getSingleton().GetSmallIcon2d());
@@ -801,7 +804,7 @@ internal static partial class GlobalScope
 						break;
 					}
 					mIType[indexNo].mgIcon.SetScaleF(iconScale, iconScale);
-					mIType[indexNo].mgIcon.SetPositionI(mIType[indexNo].pos.vx, mIType[indexNo].pos.vy);
+					mIType[indexNo].mgIcon.SetPositionI(mIType[indexNo].pos.vx + orbShift, mIType[indexNo].pos.vy + orbShift);
 					mIType[indexNo].mgIcon.SetShow(show: true);
 					mIType[indexNo].mgIcon.SetPriority(2);
 					sys2d.DS2DManager.d2dGetInstance().d2dAddSprite(mIType[indexNo].mgIcon);
@@ -822,7 +825,7 @@ internal static partial class GlobalScope
 						break;
 					}
 					mIType[indexNo].mgIcon3d.SetScaleF(iconScale, iconScale);
-					mIType[indexNo].mgIcon3d.SetPositionI(mIType[indexNo].pos.vx, mIType[indexNo].pos.vy);
+					mIType[indexNo].mgIcon3d.SetPositionI(mIType[indexNo].pos.vx + orbShift, mIType[indexNo].pos.vy + orbShift);
 					mIType[indexNo].mgIcon3d.SetShow(show: true);
 					mIType[indexNo].mgIcon3d.SetDepth(1);
 					sys2d.DS2DManager.d2dGetInstance().d2dAddSprite(mIType[indexNo].mgIcon3d);

@@ -503,6 +503,40 @@ namespace OpenFF.Client
 			return !ModJobs.IsOwnCommand(id);
 		}
 
+		/// <summary>The commands a hero really has: ApplyCommands' four, without the Guard that fills a free slot with nothing set in it. Off the progression, the ids their job's command list holds.</summary>
+		public static List<int> RealCommands(GlobalScope.pl.Player player)
+		{
+			List<int> ids = new List<int>();
+			if (player == null) return ids;
+			int playerId = player.playerId();
+			if (!IsMastery(playerId))
+			{
+				GlobalScope.pl.Command command = player.jobManager().command();
+				for (int i = 0; i < GlobalScope.pl.COMMAND_MAX; i++)
+				{
+					int id = command.commandId(i);
+					if (id > 0 && !ids.Contains(id)) ids.Add(id);
+				}
+				return ids;
+			}
+			int[] layout = CommandLayout(HeldJob(player));
+			HeroState s = StateOf(playerId);
+			int free = 0;
+			for (int i = 0; i < 4; i++)
+			{
+				int id = layout[i];
+				if (id < 0)
+				{
+					int set = free < FreeSlotMax ? s.Set[free] : 0;
+					free++;
+					Ff3Ability a = Ff3Abilities.ById(set);
+					id = (a != null && !a.Passive) || ModJobs.IsOwnCommand(set) ? set : 0;
+				}
+				if (id > 0 && !ids.Contains(id)) ids.Add(id);
+			}
+			return ids;
+		}
+
 		/// <summary>The four commands from the layout, free slots from what is set (Guard where nothing is); the job's passive slots from the passives in play the engine acts on.</summary>
 		public static void ApplyCommands(GlobalScope.pl.Player player)
 		{

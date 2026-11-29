@@ -134,6 +134,8 @@ namespace OpenFF.Client
 
 			string legacy = Options.Get("content-override");
 			directories.Add(string.IsNullOrEmpty(legacy) ? Path.Combine(root, "Override") : legacy);
+			// Pictures that come with the client (Data/BuiltInFiles: the upscaled small icons), below everything else so a mod's own wins.
+			directories.Add(Path.Combine(AppContext.BaseDirectory, "Data", "BuiltInFiles"));
 
 			foreach (string directory in directories.Where(Directory.Exists))
 			{

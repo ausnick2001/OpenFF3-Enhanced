@@ -65,6 +65,11 @@ internal static partial class GlobalScope
 
 								private int prevItemID;
 
+								// The list of what the slot under the hand could take, built on hover (not focused: the hand stays on the slots).
+								private menu.Medget hoverList;
+								private int hoverSlot = -1;
+								private long hoverSig;
+
 								private WEAPONPOWER[] weaponIcon = new WEAPONPOWER[2];
 
 								private bool se_;
@@ -353,6 +358,7 @@ internal static partial class GlobalScope
 									{
 										bmRefreshStolePower();
 									}
+									UpdateHoverList();
 									if (drawCounter_ > 0)
 									{
 										drawCounter_--;
@@ -1031,6 +1037,7 @@ internal static partial class GlobalScope
 											menu.MenuManager.getSingleton().SetImposibleScrollFlag(val: false);
 											currentFocusGroup = 3;
 											CWMenuManager.Instance().GetMenuButton().SetUpSpecialVer();
+											RemoveHoverList();
 											prevItemID = 0;
 											pAppendAddr = menu.MenuManager.getSingleton().Append("equip_under_list");
 											menu.Medget nodeByID = pAppendAddr.getNodeByID(TRANSCODE("item_list"));
@@ -1206,7 +1213,8 @@ internal static partial class GlobalScope
 										currentFocusGroup = 3;
 										break;
 									}
-									if (currentFocusGroup == 1)
+									// OpenFF: L / R change the hero from the command row (Equipment / Remove / Remove All) too, not only from the slots
+									if (currentFocusGroup == 0 || currentFocusGroup == 1)
 									{
 										if (playerMCount != 1)
 										{
@@ -1241,8 +1249,57 @@ internal static partial class GlobalScope
 									}
 								}
 
+								private void RemoveHoverList()
+								{
+									hoverSlot = -1;
+									if (hoverList != null)
+									{
+										menu.MenuManager.getSingleton().Remove(hoverList);
+										hoverList = null;
+									}
+								}
+
+								/// <summary>On the equipment screen's slots, the hand resting on a slot shows what it could take in the list below, as pressing it does,
+								/// without the list taking the focus.</summary>
+								private void UpdateHoverList()
+								{
+									menu.Medget focused = menu.MenuManager.getSingleton().getFocuseMedget();
+									int slot = -1;
+									if (currentFocusGroup == 1 && currentMode == 0 && slideDir == 0 && wait == 0 && padCmd < 0 && pAppendAddr == null && focused != null && focused.parentNode() != null && strcmp(focused.parentNode()._id(), "slots") == 0)
+									{
+										if (focused._id(TRANSCODE("right"))) slot = 0;
+										else if (focused._id(TRANSCODE("left"))) slot = 1;
+										else if (focused._id(TRANSCODE("head"))) slot = 2;
+										else if (focused._id(TRANSCODE("body"))) slot = 3;
+										else if (focused._id(TRANSCODE("arm"))) slot = 4;
+									}
+									if (slot < 0)
+									{
+										RemoveHoverList();
+										return;
+									}
+									GetNowEquipItem(out var pLHand, out var pLNum, out var pRHand, out var pRNum, out var pHead, out var pArmor, out var pGunt);
+									long sig = currentPlayer * 1000003L + pLHand * 7919L + pRHand * 104729L + pHead * 1299709L + pArmor * 15485863L + pGunt * 32452843L + pLNum * 31L + pRNum;
+									if (hoverList != null && hoverSlot == slot && hoverSig == sig)
+									{
+										return;
+									}
+									RemoveHoverList();
+									menu.MenuManager mm = menu.MenuManager.getSingleton();
+									menu.Medget[] ring = mm.SnapshotFocusRing();
+									int tag = focused.myTag();
+									mm.SetItemListPatern(slot < 2 ? 3 : (slot == 2 ? 7 : (slot == 3 ? 8 : 9)));
+									hoverList = mm.Append("equip_under_list");
+									// Building the list took the focus ring and the hand; give them back to the slots.
+									mm.RestoreFocusRing(ring);
+									mm.initFocus(tag);
+									hoverSlot = slot;
+									hoverSig = sig;
+								}
+
 								public override void bmFinalize(menu.Medget M)
 								{
+									RemoveHoverList();
 									sys2d.DS2DManager.d2dGetInstance().d2dDeleteSprite(weaponDummyCursor);
 									weaponDummyCursor.Release(); CWMenuManager.RememberedHands.Remove(weaponDummyCursor);
 									if (pAppendAddr != null)

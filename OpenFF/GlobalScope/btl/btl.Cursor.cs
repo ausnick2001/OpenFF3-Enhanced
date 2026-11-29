@@ -245,17 +245,26 @@ internal static partial class GlobalScope
 				return windowLeft + OpenFF.Client.BattleSizing.TargetTextX - OpenFF.Client.SteamCells.CellRight(cursor_[type], STOP_CURSOR, 8) - OpenFF.Client.SteamLayout.MENU_GAP;
 			}
 
+			/// <summary>PORT: the hand that stands on the All / Group button along the top has no button to stand on when the menu's Touch buttons is off (the buttons are not drawn), so it is kept hidden - the heroes' or foes' own hands show who is aimed at.</summary>
+			private void HideCornerHand(int type)
+			{
+				quiet_[type] = !OpenFF.Client.Qol.TouchButtons;
+				if (quiet_[type]) cursor_[type].SetShow(false);
+			}
+
 			public void setPositionTargetAll(int type)
 			{
 				if (OpenFF.Client.Qol.BattleDeclutter && type == 15) clearTargetName();
 				(int ax, int ay) = OpenFF.Client.BattleSizing.TargetCornerHand(320);
 				setPosition(type, ax, ay);
+				HideCornerHand(type);
 			}
 
 			public void setPositionTargetGroup(int type)
 			{
 				(int gx, int gy) = OpenFF.Client.BattleSizing.TargetCornerHand(240);
 				setPosition(type, gx, gy);
+				HideCornerHand(type);
 			}
 
 			/// <summary>PORT: how far left (screen units) the hand stands from a foe when there is no name list, so it is not over the foe.</summary>

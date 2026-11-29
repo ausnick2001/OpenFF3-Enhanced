@@ -605,7 +605,9 @@ internal static partial class GlobalScope
 				short weak = target.magicDefense().weakType();
 				short anti = target.physicsDefense().antiType();
 				CommonFormula commonFormula = new CommonFormula();
-				return commonFormula.calcAttribute(attack, weak, anti);
+				int result = commonFormula.calcAttribute(attack, weak, anti);
+				OpenFF.Client.DamagePopups.NoteAffinity(target, result);
+				return result;
 			}
 
 			public int calcMagicSuccessValue(bool success)

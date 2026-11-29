@@ -992,6 +992,26 @@ internal static partial class GlobalScope
 				}
 			}
 
+			/// <summary>The focus ring as it stands, for a screen that builds a list beside it without taking focus (the equipment screen's hover list).</summary>
+			public Medget[] SnapshotFocusRing()
+			{
+				Medget[] ring = new Medget[focusMedgets.size()];
+				for (int i = 0; i < ring.Length; i++)
+				{
+					ring[i] = focusMedgets[i];
+				}
+				return ring;
+			}
+
+			public void RestoreFocusRing(Medget[] ring)
+			{
+				focusMedgets.clear();
+				for (int i = 0; i < ring.Length; i++)
+				{
+					focusMedgets.push_back(ring[i]);
+				}
+			}
+
 			public void clearFocusList()
 			{
 				focusMedgets.clear();

@@ -149,6 +149,7 @@ internal static partial class GlobalScope
 							MBIcon mBIcon = (MBIcon)medget3.childNode().behavior().queryInterface(MBIcon.classIdentifier());
 							if (mBIcon != null)
 							{
+								mBIcon.mbSetShrink(0.9f);
 								MBText mBText = (MBText)medget3.childNode().nextSibling().behavior()
 									.queryInterface(MBText.classIdentifier());
 								if (k > 0 && shop.CShopManager.Instance().Kind() == shop.CShopManager.SHOP_KIND.SHOP_KIND_ARMOR)
@@ -707,12 +708,22 @@ internal static partial class GlobalScope
 					GET_TXT_NAME(medget).bmTextVisibility(v: true);
 
                     Medget medget2 = medget.childNode();
-                    GET_TXT_NAME(medget).mbSetPosition((short)(medget2.x() + itemNameOffsetX), (short)(medget2.y() + (medget2.height() - 16) / 2));
+                    GET_TXT_NAME(medget).mbSetPosition((short)(medget2.x() + itemNameOffsetX), (short)(medget2.y() + (medget2.height() - 16) / 2 + 2));
 
                     _ItemList[num3 + num2]._Icon.copy(MenuManager.getSingleton().GetSmallIcon2d());
 					_ItemList[num3 + num2]._Icon.SetCell((ushort)_ItemList[num3 + num2]._ItemCellAnim);
 					sys2d.DS2DManager.d2dGetInstance().d2dAddSprite(_ItemList[num3 + num2]._Icon);
-					_ItemList[num3 + num2]._Icon.SetPositionI(medget2.x() + itemIconOffsetX, medget2.y() + (medget2.height() + itemIconOffsetY) / 2);
+					if (shop.CShopManager.Instance().Kind() == shop.CShopManager.SHOP_KIND.SHOP_KIND_MAGIC)
+					{
+						// The white orb is drawn smaller and centred in its row.
+						int orb = FX32_CONST(0.648f);
+						_ItemList[num3 + num2]._Icon.SetScaleF(orb, orb);
+						_ItemList[num3 + num2]._Icon.SetPositionI(medget2.x() + itemIconOffsetX + 3, medget2.y() + (medget2.height() + itemIconOffsetY) / 2 + 2);
+					}
+					else
+					{
+						_ItemList[num3 + num2]._Icon.SetPositionI(medget2.x() + itemIconOffsetX, medget2.y() + (medget2.height() + itemIconOffsetY) / 2);
+					}
 					_ItemList[num3 + num2]._Icon.SetShow(show: true);
 					GET_TXT_NAME(medget).getMessage().setPriority(3);
 					_ItemList[num3 + num2]._Icon.SetPriority(3);

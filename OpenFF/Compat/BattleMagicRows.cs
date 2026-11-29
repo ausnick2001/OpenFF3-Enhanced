@@ -247,7 +247,20 @@ namespace OpenFF.Client
 			if (m != null && ScreenK != 1f) m.Lettering = BattleSizing.Scaled(ScreenK);
 		}
 
-		public static int HandShiftX(GlobalScope.menu.Medget m) => InList(m) ? Sized(-8) : InItemList(m) ? Sized(-9) : InWeaponCell(m) ? Sized(-22) : InEquipHand(m) ? Sized(-22) : InEquipList(m) ? Sized(-9) : 0;
+		/// <summary>The main menu's equipment screen (not the battle one): the five slots' names move right so the hand
+		/// (moved a little left) no longer covers the weapon / armour icon.</summary>
+		private static bool InMenuEquipSlot(GlobalScope.menu.Medget m)
+		{
+			if (EquipActive || !OpenFF.Client.SteamLayout.Active || m == null) return false;
+			string id = m._id();
+			if (id != "right" && id != "left" && id != "head" && id != "body" && id != "arm") return false;
+			GlobalScope.menu.Medget up = m.parentNode();
+			return up != null && up._id() == "slots";
+		}
+
+		public static int MenuEquipNameShift(GlobalScope.menu.Medget m) => InMenuEquipSlot(m) ? Sized(12) : 0;
+
+		public static int HandShiftX(GlobalScope.menu.Medget m) => InList(m) ? Sized(-8) : InItemList(m) ? Sized(-9) : InWeaponCell(m) ? Sized(-22) : InEquipHand(m) ? Sized(-22) : InMenuEquipSlot(m) ? Sized(-6) : InEquipList(m) ? Sized(-9) : 0;
 
 		public static int HandShiftY(GlobalScope.menu.Medget m) => InList(m) ? Sized(-2) : 0;
 

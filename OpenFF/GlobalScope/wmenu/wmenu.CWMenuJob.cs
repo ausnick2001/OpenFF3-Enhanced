@@ -826,9 +826,14 @@ internal static partial class GlobalScope
 										break;
 									}
 									case STATE_UPDATEJOB.STATE_UPDATEJOB_FINISH:
-										_State = STATE.STATE_JOB_SELECT;
 										_IsFlag = false;
 										menu.MenuManager.getSingleton().inputPermission(b: true);
+										// OpenFF: a job change empties the hero's hands and armour, so it goes on to the hero's Equipment screen
+										// (the way a mod's screen leaves after one, CWMenuMod.LeaveForEquipment) instead of back to the job list.
+										menu.MenuManager.getSingleton().SetTargetCharNo(playerIndex);
+										CWMenuEquip.SkipSelect = true;
+										CWMenuManager.Instance().SetNextKind(WMENU_KIND.WMENU_KIND_EQUIP);
+										CWMenuManager.Instance().SetProcState(WMENU_PROCESS.WMENU_PROCESS_TERMINATE);
 										break;
 									}
 								}

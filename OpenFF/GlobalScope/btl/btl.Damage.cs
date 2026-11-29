@@ -39,6 +39,7 @@ internal static partial class GlobalScope
 				{
 					return false;
 				}
+				OpenFF.Client.DamagePopups.ConsumeAffinity(i);
 				return damage_[i].pudnCreate(damage, pos, type);
 			}
 
@@ -88,7 +89,9 @@ internal static partial class GlobalScope
 						nNSG2dFVec.x -= 12288;
 					}
 				}
-				return create(i, damage, nNSG2dFVec, type);
+				bool made = create(i, damage, nNSG2dFVec, type);
+				OpenFF.Client.DamagePopups.DropAffinity(i);   // a weak point is shown on foes only
+				return made;
 			}
 
 			public Damage()

@@ -96,6 +96,7 @@ public class Game1 : Game
 		OpenFF.Client.WindowFocus.Update(this);
 		OpenFF.Client.TestBard.Update();
 		OpenFF.Client.TestParty.Update();
+		OpenFF.Client.TestBattle.Update();
 
 		if (!Guide.IsVisible)
 		{
