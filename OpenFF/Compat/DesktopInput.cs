@@ -324,6 +324,12 @@ namespace OpenFF.Client
 			MouseState mouse = Mouse.GetState();
 			if (_game == null) { x = mouse.X; y = mouse.Y; return mouse.LeftButton == ButtonState.Pressed; }
 			MapToViewSpace(mouse.X, mouse.Y, out x, out y);
+			// OpenFF: the client's screens are drawn in the centred 16:9 frame on a wider window (WideScreen): x in the frame's 800 units.
+			if (WideScreen.Wide)
+			{
+				Rectangle client = _game.Window.ClientBounds;
+				x = (int)WideScreen.PointerX(mouse.X, client.Width, client.Height, ViewWidth);
+			}
 			return mouse.LeftButton == ButtonState.Pressed;
 		}
 

@@ -73,7 +73,15 @@ namespace OpenFF.Client
 		/// <summary>The party menu's blue (measured on screen: 42, 53, 86), so the notes match the game's windows.</summary>
 		private static readonly Color PartyBlue = new Color(42, 53, 86, 242);
 
+		// OpenFF: on a window wider than 16:9 this screen is drawn in the centred 16:9 frame (WideScreen), as it always was on 16:9.
 		public override void Draw(GameTime gameTime)
+		{
+			var framed = WideScreen.EnterFrame(GraphicsDevice);
+			try { DrawInFrame(gameTime); }
+			finally { WideScreen.Leave(GraphicsDevice, framed); }
+		}
+
+		private void DrawInFrame(GameTime gameTime)
 		{
 			if (_shown.Count == 0 || RenderTest.Active) return;
 			GlobalScope.Graphics graphics = GlobalScope.m_Graphics;

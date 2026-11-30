@@ -154,7 +154,7 @@ namespace OpenFF.Client
 		/// <summary>The whole panel: a dim over the game, the plate, its frame.</summary>
 		public static void PanelPlate(SpriteBatch b, Rectangle textSpace, Viewport v, bool dim = true)
 		{
-			if (dim) Fill(b, new Rectangle(0, 0, v.Width, v.Height), Dim);
+			if (dim) { Fill(b, new Rectangle(0, 0, v.Width, v.Height), Dim); WideScreen.DimAlpha = 150; }   // WideScreen.Leave dims the sides of a wide window too
 			Rectangle r = Scale(textSpace, v);
 			RoundPlate(b, new Rectangle(r.X - 2, r.Y - 2, r.Width + 4, r.Height + 4), PanelEdge, v);
 			RoundPlate(b, r, Panel, v);

@@ -313,7 +313,8 @@ namespace OpenFF.Client
 		private void Click(int px, int py)
 		{
 			Viewport view = GraphicsDevice.Viewport;
-			int tx = (int)(px / (float)view.Width * Ui.W);
+			(int frameX, int frameWidth) = WideScreen.Frame(view.Width, view.Height);   // the list is drawn in the centred frame on a wide window
+			int tx = (int)((px - frameX) / (float)frameWidth * Ui.W);
 			int ty = (int)(py / (float)view.Height * Ui.H);
 			if (BackButton.Contains(tx, ty))
 			{
@@ -334,7 +335,15 @@ namespace OpenFF.Client
 			}
 		}
 
+		// OpenFF: on a window wider than 16:9 this screen is drawn in the centred 16:9 frame (WideScreen), as it always was on 16:9.
 		public override void Draw(GameTime gameTime)
+		{
+			var framed = WideScreen.EnterFrame(GraphicsDevice);
+			try { DrawInFrame(gameTime); }
+			finally { WideScreen.Leave(GraphicsDevice, framed); }
+		}
+
+		private void DrawInFrame(GameTime gameTime)
 		{
 			if (RenderTest.Active)
 			{
@@ -505,11 +514,11 @@ namespace OpenFF.Client
 			{
 				return;
 			}
-			float ox = (480 - GlobalScope.LCD_WIDTH) / 2f;
+			float ox = 0f;   // the text space is the centred 480-unit frame (WideScreen)
 			float oy = (320 - GlobalScope.LCD_HEIGHT) / 2f;
 			float width = GlobalScope.ttl.TitleLabelWidth(text);
 			float x = (480 - width) / 2f;
-			float tx = (x - ox) / GlobalScope.LCD_WIDTH * TextSpaceWidth + GlobalScope.ttl.TITLE_LABEL_NUDGE_X;
+			float tx = (x - ox) / GlobalScope.HW_LCD_WIDTH * TextSpaceWidth + GlobalScope.ttl.TITLE_LABEL_NUDGE_X;
 			float ty = (GlobalScope.ttl.TITLE_PROMPT_Y - oy) / GlobalScope.LCD_HEIGHT * TextSpaceHeight + GlobalScope.ttl.TITLE_LABEL_DROP;
 			graphics.SetImageOrigin(0f, 0f);
 			graphics.SetImageRotation(0f);
@@ -534,7 +543,7 @@ namespace OpenFF.Client
 		private void DrawTitleLabel(GlobalScope.Graphics graphics)
 		{
 			// LCD units to the game's 800x480 text space, the way the ortho projection maps them.
-			float ox = (480 - GlobalScope.LCD_WIDTH) / 2f;
+			float ox = 0f;   // the text space is the centred 480-unit frame (WideScreen)
 			float oy = (320 - GlobalScope.LCD_HEIGHT) / 2f;
 			graphics.SetImageOrigin(0f, 0f);
 			graphics.SetImageRotation(0f);
@@ -546,7 +555,7 @@ namespace OpenFF.Client
 			{
 				foreach (GlobalScope.ttl.TitleLabel label in GlobalScope.ttl.TitleLabels)
 				{
-					float tx = (label.X - ox) / GlobalScope.LCD_WIDTH * TextSpaceWidth + GlobalScope.ttl.TITLE_LABEL_NUDGE_X;
+					float tx = (label.X - ox) / GlobalScope.HW_LCD_WIDTH * TextSpaceWidth + GlobalScope.ttl.TITLE_LABEL_NUDGE_X;
 					float ty = (label.Y - oy) / GlobalScope.LCD_HEIGHT * TextSpaceHeight + GlobalScope.ttl.TITLE_LABEL_DROP;
 					// The field_hud layout's look for the title's rows (title/row; :focus the hand's, :disabled a Continue with nothing to continue).
 					MenuStyles.Look look = FieldHud.TitleLook(label.Row == GlobalScope.ttl.TitleFocus, label.Dim);
@@ -562,7 +571,7 @@ namespace OpenFF.Client
 					TrueTypeText.TitleFace = lettering == null || lettering.Families.Count == 0;
 					TrueTypeText.Style = lettering;
 					string text = lettering != null ? lettering.Cased(label.Text) : label.Text;
-					float unit = TextSpaceWidth / GlobalScope.LCD_WIDTH;
+					float unit = TextSpaceWidth / GlobalScope.HW_LCD_WIDTH;
 					try
 					{
 						if (lettering?.Shadows != null)

@@ -272,7 +272,7 @@ namespace OpenFF.Client
 		public static void Panel(SpriteBatch b, Rectangle r, Viewport v, bool dim = true)
 		{
 			if (PartyStyle) { PartyPanel(b, r, v, dim); return; }
-			if (dim) Ui.Fill(b, new Rectangle(0, 0, v.Width, v.Height), new Color(0, 0, 0, 150));
+			if (dim) { Ui.Fill(b, new Rectangle(0, 0, v.Width, v.Height), new Color(0, 0, 0, 150)); WideScreen.DimAlpha = 150; }   // WideScreen.Leave dims the sides of a wide window too
 			Rectangle p = Px(r.X, r.Y, r.Width, r.Height, v);
 			Ui.Fill(b, p, new Color(12, 26, 64, 250));
 			if (_panel != null) b.Draw(_panel, p, new Color(255, 255, 255, 235));
@@ -291,7 +291,7 @@ namespace OpenFF.Client
 		/// <summary>The party menu's window: blue with a fine grain, a silver border (a darker line inside it), rounded.</summary>
 		private static void PartyPanel(SpriteBatch b, Rectangle r, Viewport v, bool dim)
 		{
-			if (dim) Ui.Fill(b, new Rectangle(0, 0, v.Width, v.Height), new Color(0, 0, 0, 120));
+			if (dim) { Ui.Fill(b, new Rectangle(0, 0, v.Width, v.Height), new Color(0, 0, 0, 120)); WideScreen.DimAlpha = 120; }   // WideScreen.Leave dims the sides of a wide window too
 			Rectangle p = Px(r.X, r.Y, r.Width, r.Height, v);
 			int e = Math.Max(2, (int)Math.Round(2.4f * Sx(v))), cr = Math.Max(3, (int)Math.Round(8f * Sx(v))), m = Math.Max(1, e / 3);
 			// Silver, a darker line inside it, the blue: the corners one round the other, each as far out as the layer inside it.

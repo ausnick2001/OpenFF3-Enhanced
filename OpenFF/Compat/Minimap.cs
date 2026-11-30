@@ -123,7 +123,15 @@ namespace OpenFF.Client
 			Log.Write(LogChannel.General, "minimap: on in dungeons (the pause menu's Minimap page)");
 		}
 
+		// OpenFF: on a window wider than 16:9 this screen is drawn in the centred 16:9 frame (WideScreen), as it always was on 16:9.
 		public override void Draw(GameTime gameTime)
+		{
+			var framed = WideScreen.EnterFrame(GraphicsDevice);
+			try { DrawInFrame(gameTime); }
+			finally { WideScreen.Leave(GraphicsDevice, framed); }
+		}
+
+		private void DrawInFrame(GameTime gameTime)
 		{
 			if (_failed || !Qol.Minimap || GameProfile.IsFf4 || RenderTest.Active) return;
 			try

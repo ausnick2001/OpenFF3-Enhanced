@@ -51,7 +51,7 @@ internal static partial class GlobalScope
 			{
 				return x;
 			}
-			float num = 800f / (float)LCD_WIDTH;
+			float num = 800f / (float)HW_LCD_WIDTH;   // OpenFF: the text space is the centred 480-unit frame (WideScreen)
 			float num2 = 480f / (float)LCD_HEIGHT;
 			float x2 = 1f;
 			float y2 = 1f;

@@ -11874,12 +11874,13 @@ internal static partial class GlobalScope
 							n /= 2;
 							int num = FX_Div(fovyCos, FX_Mul(fovySin, aspect));
 							MtxFx44 projMtx = NNS_G3dGlb.projMtx;
-							projMtx._00 = num * LCD_WIDTH / PERSPECTIVE_WIDTH;
+							// OpenFF: the picture is 480 units wide at 16:9; a wider window (WideScreen) shows more of the world at the sides, so x is narrowed by 480 / LCD_WIDTH and y is the same as ever.
+							projMtx._00 = (int)((long)num * HW_LCD_WIDTH * HW_LCD_WIDTH / ((long)PERSPECTIVE_WIDTH * LCD_WIDTH));
 							projMtx._01 = 0;
 							projMtx._02 = 0;
 							projMtx._03 = 0;
 							projMtx._10 = 0;
-							projMtx._11 = num * LCD_WIDTH / PERSPECTIVE_HEIGHT;
+							projMtx._11 = num * HW_LCD_WIDTH / PERSPECTIVE_HEIGHT;
 							projMtx._12 = 0;
 							projMtx._13 = 0;
 							projMtx._20 = 0;
@@ -11895,11 +11896,11 @@ internal static partial class GlobalScope
 						internal static void NNS_G3dGlbFrustum(int t, int b, int l, int r, int n, int f)
 						{
 							int num = (b + t) / 2;
-							int num2 = (r - l) * PERSPECTIVE_HEIGHT / (LCD_WIDTH * 2);
+							int num2 = (r - l) * PERSPECTIVE_HEIGHT / (HW_LCD_WIDTH * 2);
 							t = num + num2;
 							b = num - num2;
 							int num3 = (l + r) / 2;
-							int num4 = (r - l) * PERSPECTIVE_WIDTH / (LCD_WIDTH * 2);
+							int num4 = (int)((long)(r - l) * PERSPECTIVE_WIDTH * LCD_WIDTH / ((long)HW_LCD_WIDTH * HW_LCD_WIDTH * 2));   // OpenFF: wider on a wide window (WideScreen)
 							r = num3 + num4;
 							l = num3 - num4;
 							MtxFx44 projMtx = NNS_G3dGlb.projMtx;
@@ -14143,8 +14144,8 @@ internal static partial class GlobalScope
 						{
 							int num = -40960;
 							int num2 = -2048000;
-							px = -(px - 240) * 1097 / (LCD_WIDTH / 3);
-							py = (py - 160) * 1097 / (LCD_WIDTH / 3);
+							px = -(px - 240) * 1097 / (HW_LCD_WIDTH / 3);   // OpenFF: the 480-unit frame's scale, whatever the window's width (WideScreen)
+							py = (py - 160) * 1097 / (HW_LCD_WIDTH / 3);
 							if (pNear != null)
 							{
 								VecFx32 vecFx = fnd_reuse_pos;

@@ -625,7 +625,7 @@ namespace OpenFF.Client
 				if (_box != null)
 				{
 					// The game's box is laid out in the LCD's units.
-					int hit = _box.hitTest((int)(x * GlobalScope.LCD_WIDTH / 800f), (int)(y * GlobalScope.LCD_HEIGHT / 480f));
+					int hit = _box.hitTest((int)(x * GlobalScope.HW_LCD_WIDTH / 800f), (int)(y * GlobalScope.LCD_HEIGHT / 480f));
 					if (hit >= 0) decided = hit;
 				}
 				else if (x >= BoxX && x <= BoxX + BoxW)

@@ -1917,7 +1917,7 @@ namespace OpenFF.Client
 			{
 				get
 				{
-					float sx = 800f / Math.Max(1, GlobalScope.LCD_WIDTH), sy = 480f / Math.Max(1, GlobalScope.LCD_HEIGHT);
+					float sx = 800f / GlobalScope.HW_LCD_WIDTH, sy = 480f / Math.Max(1, GlobalScope.LCD_HEIGHT);
 					return (X * sx, Y * sy, Width * sx, Height * sy);
 				}
 			}

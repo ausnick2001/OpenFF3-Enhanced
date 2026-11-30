@@ -27,6 +27,7 @@ choice in `%LocalAppData%\OpenFF\launch.json`. These switches change that for on
 | --- | --- |
 | `--size=1600x960`, `--fullscreen`, `--borderless`, `--windowed` | Window for this run |
 | `--msaa=off\|2\|4\|8`, `--novsync` | Anti-aliasing and vsync for this run |
+| `--stretch` | A window wider than 16:9 stretches the picture across it (as 1.0.0 did) instead of showing more of the world at the sides |
 | `--fps=30\|60\|max` | `30` shows the game's frames as they are. `60` (the default) draws a frame between each two of the game's, with motion and the camera smoothed. `max` smooths at the display's rate. On a display that 60 does not divide, `60` uses the nearest even rate above 60 (72 at 144 Hz). The game's logic always runs 30 steps a second, so nothing it computes changes. Also in the pause menu (Esc) |
 
 The lasting settings (size, window mode, anti-aliasing, vsync, frame rate, the pad's buttons)

@@ -1610,7 +1610,7 @@ internal static partial class GlobalScope
             OpenFF.Client.TrueTypeText.TitleFace = true;
             try
             {
-                return OpenFF.Client.TrueTypeText.Width(text, TITLE_LABEL_SIZE) * TITLE_LABEL_SCALE_X / 800f * LCD_WIDTH;
+                return OpenFF.Client.TrueTypeText.Width(text, TITLE_LABEL_SIZE) * TITLE_LABEL_SCALE_X / 800f * HW_LCD_WIDTH;
             }
             finally
             {

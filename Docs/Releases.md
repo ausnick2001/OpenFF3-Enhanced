@@ -3,6 +3,36 @@
 Unzip anywhere and run `OpenFF3 Enhanced.exe` to play. The Crystal editor is a separate download (the "Crystal editing tools" release), only for those who wish to edit the game or make mods. It needs the Steam or GOG copies of the games on the machine (Final Fantasy III the 3D remake); none of this data is in the zip or in this
 repository. Windows 10/11, x64; the .NET runtime is inside, nothing to install. The game keeps its saves and settings in a `userdata` folder beside `OpenFF3 Enhanced.exe`.
 
+## 1.0.1 - OpenFF3 Enhanced (2026-11-30)
+
+**Added**
+- **Ultrawide and other wide screens.** On a window or monitor wider than 16:9 (21:9, 32:9 and so on) the picture is no longer stretched sideways. The 3D world is now widened instead, so more of it shows at the sides as it did in the original game, while the menus, text, battle menus, turn order bar and the pause menu stay in a centred 16:9 area at the same size they have on a 16:9 screen, with the sides of a dimmed screen dimmed too. 16:9 and narrower windows look exactly as before. 2560 x 1080 and 3440 x 1440 are in the pause menu's window size list (the list only offers sizes that fit your desktop). `--stretch` brings back the old stretched picture. Thanks to [kolomeets80](https://github.com/kolomeets80) for the report (#16).
+
+**Fixed**
+- The pause menu's steppers (the values with an arrow at each end, on every page of the menu) could not be stepped down with the mouse: a click on the left arrow stepped the value up like the right one. The left arrow now steps down and the right arrow up.
+- The pause menu's Window size row, greyed out in Borderless full screen, showed the saved window size (1920 x 1080 by default) rather than the size the game was drawing at. It now shows your desktop's size while the window is borderless. Reported by a Linux player on a 3440 x 1440 monitor.
+
+**Instructions**
+
+**Windows**
+
+Make sure you have Final Fantasy III 3D installed from either Steam or GOG (GOG is untested but should work). Download the zip below, unzip it anywhere, run `OpenFF3 Enhanced.exe` and play. If you already have 0.9.7 or later, the game offers this update itself; your saves and settings in `userdata` are kept.
+
+**Steam Deck / Linux (experimental)**
+
+1. In Game Mode, make sure Final Fantasy III (the 3D remake) is installed from Steam on your Deck.
+2. Switch to Desktop Mode (Steam button > Power > Switch to Desktop).
+3. In the Deck's web browser, download `OpenFF3-Enhanced-1.0.1-linux-x64.tar.gz` from the GitHub release page.
+4. Open your Downloads folder, right-click the file and choose Extract > Extract archive here.
+5. Open the extracted folder, right-click an empty space and choose Open Terminal Here.
+6. Type `./openff3-enhanced.sh` and press Enter. (If it says permission denied, run `chmod +x openff3-enhanced.sh "OpenFF3 Enhanced"` once and try again.) Don't run the .dll file.
+7. The first time, if the game asks where Final Fantasy III is, choose the game's folder, the one that contains FF3_Win32.exe. It is usually /home/deck/.local/share/Steam/steamapps/common/FINAL FANTASY III (or the same path on your SD card). It remembers your choice.
+8. If it gives an error when downloading the HD textures, they can be downloaded manually from here: https://github.com/ausnick2001/OpenFF3-Enhanced/releases/tag/hd-textures then just copy and paste into your "mods" folder in the game directory (make sure you download and extract the update into the textures folder as well, saying yes when it asks you to overwrite the files).
+
+To play from Game Mode: in Desktop Mode, open Steam, choose Games > Add a Non-Steam Game to My Library > Browse, set the file filter to All files, pick openff3-enhanced.sh and add it.
+
+This build is experimental and has had little testing on the Deck, so if something goes wrong please report it on GitHub with your logs/ff3.log.
+
 ## 1.0.0 - OpenFF3 Enhanced (2026-11-30)
 
 **Added**
@@ -52,6 +82,7 @@ Make sure you have Final Fantasy III 3D installed from either Steam or GOG (GOG 
 5. Open the extracted folder, right-click an empty space and choose Open Terminal Here.
 6. Type `./openff3-enhanced.sh` and press Enter. (If it says permission denied, run `chmod +x openff3-enhanced.sh "OpenFF3 Enhanced"` once and try again.) Don't run the .dll file.
 7. The first time, if the game asks where Final Fantasy III is, choose the game's folder, the one that contains FF3_Win32.exe. It is usually /home/deck/.local/share/Steam/steamapps/common/FINAL FANTASY III (or the same path on your SD card). It remembers your choice.
+8. If it gives an error when downloading the HD textures, they can be downloaded manually from here: https://github.com/ausnick2001/OpenFF3-Enhanced/releases/tag/hd-textures then just copy and paste into your "mods" folder in the game directory (make sure you download and extract the update into the textures folder as well, saying yes when it asks you to overwrite the files).
 
 To play from Game Mode: in Desktop Mode, open Steam, choose Games > Add a Non-Steam Game to My Library > Browse, set the file filter to All files, pick openff3-enhanced.sh and add it.
 
@@ -287,4 +318,4 @@ Saves, settings and achievements live in a `userdata` folder beside the exe, so 
 - Select on the gamepad now changes the party leader on the field, as on the DS. The game's code for it was never connected.
 - Controller configuration (was "Pad buttons", Settings menu): lists every function with its button (Start, Select, Y for the map, auto battle, speed up...) so you can see what is assigned and rebind it. Auto battle (R3) was missing from it.
 - The Equipment menu on a gamepad: Previously it was impossible to select "unequip" from the equipment menu on a controller as pressing circle would back you out into the main menu. Pressing circle now backs up to the command menu above where "Remove" and "Remove all" can now be selected.
-- HD textures: a thin pale outline around trees and other cut-out sprites (most visible on the big pines in the goblin battle) is gone. The game tests see-through textures at a very low cut-off, so the almost invisible fringe round a sharp edge still blocked what was drawn behind it and showed the background colour as a line. Large textures are now cut off at the usual halfway point. If you ever need the old behaviour, launch with `--alpharef=game`.
+- HD textures: a thin pale outline around trees and other cut-out sprites (most visible on the big pines in the goblin battle) is gone. The game tests see-through textures at a very low cut-off, so the almost invisible fringe round a sharp edge still blocked what was drawn behind it and showed the background colour as a line. Large textures are now cut off at the usual halfway point. If you ever need the old behaviour, launch with `--alpharef=game`.

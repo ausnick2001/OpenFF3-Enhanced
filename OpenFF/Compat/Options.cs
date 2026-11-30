@@ -77,6 +77,7 @@ namespace OpenFF.Client
 			("msaa", "FF3_MSAA", "off|2|4|8", "Anti-aliasing samples for this run (settings.json: msaa)"),
 			("gltf-mips", "FF3_GLTF_MIPS", "off|auto|full|plain|raw", "A mod's glTF textures: off (default) draws level 0 alone, up to 2048 a side; auto a mip chain where the UVs leave room; full one regardless; raw the picture untouched"),
 			("novsync", "FF3_NOVSYNC", "", "Do not wait for the monitor this run"),
+			("stretch", "FF3_STRETCH", "", "A window wider than 16:9 stretches the picture across it, as 1.0.0 did, instead of showing more of the world at the sides"),
 			("no-achievements", "OPENFF_NO_ACHIEVEMENTS", "", "Leave Steam alone this run: no achievements, not shown in the game"),
 			("achievements-dry", "OPENFF_ACHIEVEMENTS_DRY", "", "Read Steam's achievements and log what would be earned, sending nothing (for testing)"),
 			("load", "FF3_LOAD", "<slot>", "FF4: start from a save slot (1-3) instead of the new game"),

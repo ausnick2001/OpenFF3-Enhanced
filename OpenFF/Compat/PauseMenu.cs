@@ -77,7 +77,7 @@ namespace OpenFF.Client
 		private Texture2D _pixel;
 		private string _note = "";
 
-		private static readonly (int W, int H)[] Sizes = { (800, 480), (1200, 720), (1600, 960), (1920, 1080), (2000, 1200), (2400, 1440), (2560, 1440), (3200, 1920), (3840, 2160) };
+		private static readonly (int W, int H)[] Sizes = { (800, 480), (1200, 720), (1600, 960), (1920, 1080), (2000, 1200), (2400, 1440), (2560, 1080), (2560, 1440), (3200, 1920), (3440, 1440), (3840, 2160) };
 		private static readonly string[] Modes = { "windowed", "borderless", "fullscreen" };
 
 		/// <summary>
@@ -294,7 +294,18 @@ namespace OpenFF.Client
 				Layout layout = LayoutFor(_page);
 				int row = (int)Math.Floor((my - layout.Top) / layout.Step);
 				Rectangle hit = row >= 0 && row < count ? layout.RowAt(row) : Rectangle.Empty;
-				if (hit.Contains(mx, my) && !RowDisabled(row)) { _selected = row; confirm = true; }
+				if (hit.Contains(mx, my) && !RowDisabled(row))
+				{
+					_selected = row; confirm = true;
+					// OpenFF: a click on a stepper's left or right arrow steps that way (a click used to step up whichever arrow it was on).
+					if (_stepBoxes != null && row < _stepBoxes.Length && _stepBoxes[row].Width > 0 && _stepBoxes[row].Contains(mx, my))
+					{
+						Rectangle box = _stepBoxes[row];
+						int cell = (int)Math.Round(box.Height * 1.25f);
+						if (mx < box.X + cell) { left = true; confirm = false; }
+						else if (mx >= box.Right - cell) { right = true; confirm = false; }
+					}
+				}
 			}
 			_mouseWasDown = mouseDown;
 
@@ -921,6 +932,9 @@ namespace OpenFF.Client
 		// What a row shows on its right: nothing, a stepper (left / right go through values), a switch, a text, or a chevron (a page).
 		private enum Kind { None, Stepper, Switch, Text, Page }
 
+		/// <summary>The steppers' boxes as the page was last drawn, in the menu's 800 x 480 units (empty for a row that is not one).</summary>
+		private static Rectangle[] _stepBoxes;
+
 		/// <summary>A row's icon, what it shows on its right, whether a switch is on, and a muted word beside it ("as the game plays").</summary>
 		private Kind RowKind(int row, out UiTheme.Icon? icon, out bool on, out string hint)
 		{
@@ -1033,7 +1047,15 @@ namespace OpenFF.Client
 
 		private UiTheme.Icon? TitleIcon() => _page == Page.Settings || _page == Page.Qol || _page == Page.Map || _page == Page.Text || _page == Page.Popups || _page == Page.BattleMenus ? UiTheme.Icon.Settings : _page == Page.Buttons ? UiTheme.Icon.Pad : _page == Page.Quit ? UiTheme.Icon.Exit : (UiTheme.Icon?)null;
 
+		// OpenFF: on a window wider than 16:9 this screen is drawn in the centred 16:9 frame (WideScreen), as it always was on 16:9.
 		public override void Draw(GameTime gameTime)
+		{
+			var framed = WideScreen.EnterFrame(GraphicsDevice);
+			try { DrawInFrame(gameTime); }
+			finally { WideScreen.Leave(GraphicsDevice, framed); }
+		}
+
+		private void DrawInFrame(GameTime gameTime)
 		{
 			if (_page == Page.Closed || RenderTest.Active) return;
 			DrawMenu();
@@ -1121,6 +1143,7 @@ namespace OpenFF.Client
 			_batch.Begin(SpriteSortMode.Deferred, BlendState.NonPremultiplied, SamplerState.LinearWrap);
 			UiTheme.Panel(_batch, panel, view);
 			UiTheme.Divider(_batch, panel.Center.X, dividerY, panel.Width - 60, view);
+			_stepBoxes = new Rectangle[count];   // where this page's steppers are, for a click on an arrow
 			for (int row = 0; row < count; row++)
 			{
 				Rectangle r = layout.RowAt(row);
@@ -1128,7 +1151,7 @@ namespace OpenFF.Client
 				UiTheme.Row(_batch, r, lit, view, diamonds: lit && (_page == Page.Main || _page == Page.Quit));
 				Kind kind = RowKind(row, out UiTheme.Icon? icon, out bool on, out _);
 				if (lit) UiTheme.Hand(_batch, r, r.X + 40, view);
-				if (kind == Kind.Stepper) { if (!off) { StepEnds(row, out bool canLeft, out bool canRight); UiTheme.Stepper(_batch, valueBox[row], lit, view, canLeft, canRight); } }
+				if (kind == Kind.Stepper) { if (!off) { _stepBoxes[row] = valueBox[row]; StepEnds(row, out bool canLeft, out bool canRight); UiTheme.Stepper(_batch, valueBox[row], lit, view, canLeft, canRight); } }
 				else if (kind == Kind.Switch) UiTheme.Switch(_batch, valueBox[row], on, lit, view);
 				else if (kind == Kind.Page) Ui.IconAt(_batch, Ui.Icon.Right, r.Right - 20, r.Y + r.Height / 2f, r.Height * 0.5f, lit ? UiTheme.LitInk : UiTheme.Ink, view);
 				else if (kind == Kind.Text && boundWidth[row] > 0)
@@ -1427,7 +1450,11 @@ namespace OpenFF.Client
 					switch (row)
 					{
 						case 0: label = "Window"; value = s.Mode == "windowed" ? "Windowed" : s.Mode == "borderless" ? "Borderless full screen" : "Full screen"; return;
-						case 1: label = "Window size"; value = s.Width + " x " + s.Height; return;
+						case 1:
+							label = "Window size";
+							// Borderless draws at the desktop's size (ApplyDisplay), so that is what the greyed-out row shows, not the saved window size.
+							if (s.Mode == "borderless") { try { DisplayMode desk = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode; value = desk.Width + " x " + desk.Height; return; } catch (Exception) { } }
+							value = s.Width + " x " + s.Height; return;
 						case 2: label = "Anti-aliasing"; value = s.Msaa == 0 ? "Off" : s.Msaa + "x"; return;
 						case 3: label = "VSync"; value = s.VSync ? "On" : "Off"; return;
 						case 4: label = "Frame rate"; value = FpsValue(s.Fps); return;

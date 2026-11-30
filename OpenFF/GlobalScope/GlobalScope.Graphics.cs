@@ -295,10 +295,12 @@ internal static partial class GlobalScope
             Viewport view = gdm.GraphicsDevice.Viewport;
             OpenFF.Client.TrueTypeText.Initialise(gdm.GraphicsDevice);
             OpenFF.Client.TrueTypeText.SetViewportScale(view.Height / TextSpaceHeight);
+            // OpenFF: on a window wider than 16:9 (WideScreen) the 800 x 480 text space is the centred 16:9 frame, not the whole width.
+            (int frameX, int frameWidth) = OpenFF.Client.WideScreen.Frame(view.Width, view.Height);
             Matrix fit = Matrix.CreateScale(
-                view.Width / TextSpaceWidth,
+                frameWidth / TextSpaceWidth,
                 view.Height / TextSpaceHeight,
-                1f);
+                1f) * Matrix.CreateTranslation(frameX, 0f, 0f);
 
             _fit = fit;
             spBatch.Begin(SpriteSortMode.FrontToBack, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, TextClip ?? RasterizerState.CullCounterClockwise, null, fit);

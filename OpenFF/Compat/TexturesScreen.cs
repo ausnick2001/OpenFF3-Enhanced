@@ -170,7 +170,15 @@ namespace OpenFF.Client
 		private static bool Down(KeyboardState keys, Keys key) => keys.IsKeyDown(key) || DesktopInput.Injected.Contains(key);
 		private bool Pressed(KeyboardState keys, Keys key) => Down(keys, key) && !_wasDown.Contains(key);
 
+		// OpenFF: on a window wider than 16:9 this screen is drawn in the centred 16:9 frame (WideScreen), as it always was on 16:9.
 		public override void Draw(GameTime gameTime)
+		{
+			var framed = WideScreen.EnterFrame(GraphicsDevice);
+			try { DrawInFrame(gameTime); }
+			finally { WideScreen.Leave(GraphicsDevice, framed); }
+		}
+
+		private void DrawInFrame(GameTime gameTime)
 		{
 			if (RenderTest.Active || !_open) return;
 			GlobalScope.Graphics graphics = GlobalScope.m_Graphics;

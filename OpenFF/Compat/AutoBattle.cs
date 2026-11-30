@@ -458,7 +458,15 @@ namespace OpenFF.Client
 			return padOn ? (Ui.PlayStationPad ? ps : other) : "F";
 		}
 
+		// OpenFF: on a window wider than 16:9 this screen is drawn in the centred 16:9 frame (WideScreen), as it always was on 16:9.
 		public override void Draw(GameTime gameTime)
+		{
+			var framed = WideScreen.EnterFrame(GraphicsDevice);
+			try { DrawInFrame(gameTime); }
+			finally { WideScreen.Leave(GraphicsDevice, framed); }
+		}
+
+		private void DrawInFrame(GameTime gameTime)
 		{
 			if (RenderTest.Active || GameProfile.IsFf4 || !AutoBattle.HintShown) return;
 			if (!(GlobalScope.m_Graphics is GlobalScope.Graphics graphics)) return;

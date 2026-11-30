@@ -302,7 +302,15 @@ namespace OpenFF.Client
 			Ui.Fill(_batch, new Rectangle(r.Right - (int)Math.Round(sx * 3f) - d, dy, d, d), new Color(255, 77, 61, 255));
 		}
 
+		// OpenFF: on a window wider than 16:9 this screen is drawn in the centred 16:9 frame (WideScreen), as it always was on 16:9.
 		public override void Draw(GameTime gameTime)
+		{
+			var framed = WideScreen.EnterFrame(GraphicsDevice);
+			try { DrawInFrame(gameTime); }
+			finally { WideScreen.Leave(GraphicsDevice, framed); }
+		}
+
+		private void DrawInFrame(GameTime gameTime)
 		{
 			if (!Qol.S.TurnOrderBar || RenderTest.Active || GameProfile.IsFf4 || PauseMenu.HoldsGame || AutoBattle.Ending) return;
 			if (TurnOrder.Next >= TurnOrder.Round.Count || !InBattle || !BattleFlow.Active) return;   // the bar goes with turn-by-turn battles

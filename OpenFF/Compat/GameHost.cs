@@ -89,6 +89,7 @@ namespace OpenFF.Client
 		/// </summary>
 		public static void Frame(Microsoft.Xna.Framework.Graphics.GraphicsDevice device)
 		{
+			WideScreen.Update(device);   // the screen's width in the game's units, for a window wider than 16:9
 			StepProbe.Reset();
 			StepMs = GameMs = EngineMs = ReplayMs = 0;   // PORT: this frame's own timings (the stall log)
 			int steps = FramePacer.Steps();

@@ -63,7 +63,15 @@ namespace OpenFF.Client
 			_instance._visible = null;
 		}
 
+		// OpenFF: on a window wider than 16:9 this screen is drawn in the centred 16:9 frame (WideScreen), as it always was on 16:9.
 		public override void Draw(GameTime gameTime)
+		{
+			var framed = WideScreen.EnterFrame(GraphicsDevice);
+			try { DrawInFrame(gameTime); }
+			finally { WideScreen.Leave(GraphicsDevice, framed); }
+		}
+
+		private void DrawInFrame(GameTime gameTime)
 		{
 			if (_lines.Count == 0 || RenderTest.Active || (_visible == null && GameHost.StepsTaken - _step > 2)) { _drawing = false; return; }   // with a visibility test the owner clears the lines when the list goes; without, they must be fresh
 			if (_visible != null && !_visible()) { _drawing = false; return; }   // the panel under them is not up

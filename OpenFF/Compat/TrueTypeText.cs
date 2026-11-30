@@ -289,7 +289,7 @@ namespace OpenFF.Client
 		private static float Spacing(float scaleX)
 		{
 			if (Style == null || Style.LetterSpacing == 0) return 0f;
-			float textSpace = Style.LetterSpacing * 800f / Math.Max(1, GlobalScope.LCD_WIDTH);
+			float textSpace = Style.LetterSpacing * 800f / GlobalScope.HW_LCD_WIDTH;
 			return textSpace * _viewportScale / Math.Max(0.01f, scaleX);
 		}
 
@@ -420,7 +420,7 @@ namespace OpenFF.Client
 				(DynamicSpriteFont styled, bool bold, bool _) = Styled(size);
 				TextStyle decoration = Style.Underline ? TextStyle.Underline : Style.LineThrough ? TextStyle.Strikethrough : TextStyle.None;
 				FontSystemEffect effect = Blur > 0 ? FontSystemEffect.Blurry : FontSystemEffect.None;
-				int amount = Blur > 0 ? Math.Max(1, (int)Math.Round(Blur * 800f / Math.Max(1, GlobalScope.LCD_WIDTH) * _viewportScale / 2)) : 0;
+				int amount = Blur > 0 ? Math.Max(1, (int)Math.Round(Blur * 800f / GlobalScope.HW_LCD_WIDTH * _viewportScale / 2)) : 0;
 				float spacing = Spacing(scale.X);
 				string clean = Clean(text);
 				// The story's lines (the prologue) get a pale glow behind them: the same text in cream, two rings of copies a
