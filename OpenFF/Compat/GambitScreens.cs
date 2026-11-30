@@ -482,7 +482,7 @@ namespace OpenFF.Client
 				IMenuWidget w = Menu.Widget("rule" + i);
 				if (w != null) w.Colour = i == slot ? MenuColour.Yellow : r.IsEmpty || !r.On ? MenuColour.Disabled : MenuColour.White;
 			}
-			_list = new MenuList(Menu, "opt", Rows, "page") { ColourOf = i => _choices[i].Colour };
+			_list = new MenuList(Menu, "opt", Rows, "page") { ColourOf = i => _choices[i].Colour, Wrap = true };
 			_sub = null;
 			// The cursor on what the row has now: a spell or an item on its list's entry.
 			Gambit current = slots[slot];

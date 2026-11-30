@@ -214,8 +214,8 @@ namespace OpenFF.Client
 			return cells == 4;
 		}
 
-		/// <summary>True for one of the two hand cells of the weapons-in-hand screen.</summary>
-		private static bool InWeaponCell(GlobalScope.menu.Medget m) => WeaponActive && m != null && (m._id() == "one" || m._id() == "two") && m.height() == 80;
+		/// <summary>True for one of the two hand cells of the weapons-in-hand screen (80 units tall in the game's layout, so Sized(80) once the menu is made smaller: at 80 only the full size matched and the hand stayed on the weapon's name).</summary>
+		private static bool InWeaponCell(GlobalScope.menu.Medget m) => WeaponActive && m != null && (m._id() == "one" || m._id() == "two") && m.height() == Sized(80);
 
 		/// <summary>True for a cell of the four-row battle item list.</summary>
 		private static bool InItemList(GlobalScope.menu.Medget m)

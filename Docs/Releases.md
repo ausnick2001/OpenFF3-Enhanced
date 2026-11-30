@@ -6,6 +6,8 @@ repository. Windows 10/11, x64; the .NET runtime is inside, nothing to install. 
 ## 1.0.2 - OpenFF3 Enhanced (2026-11-30)
 
 **Fixed**
+- The Gambits picker (the list of conditions and actions): pressing Up on the first entry now takes you to the last entry on the last page, and Down on the last entry to the first, instead of landing on the bottom row of the first page.
+- Battle menu, the weapons screen reached from the Items list (R. Hand / L. Hand): the pointing hand covered the first letters of the weapon's name whenever the battle menu size was below 100%. It now stands left of the name at every size.
 - Steam Deck and other Linux systems: the in-game HD texture download stopped with a "not enough room" message even when the disk had plenty of space. The check was measuring the system partition instead of the disk the game and its mods folder are on. It now checks the right folders, and the numbers it sees are written to the log. If the download still fails, please report it on GitHub with your logs/ff3.log; the manual install in the instructions below always works.
 
 **Instructions**

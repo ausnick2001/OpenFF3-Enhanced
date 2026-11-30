@@ -370,6 +370,8 @@ namespace OpenFF
 		public int Top { get; set; }
 		/// <summary>The scroll arrows beside the rows while the items are more than the rows (IMenuScreen.ScrollArrows); false for none.</summary>
 		public bool Arrows { get; set; } = true;
+		/// <summary>Past the first item going up lands on the last item (the last page), and past the last going down on the first; false stops at the ends of the first and last pages' rows.</summary>
+		public bool Wrap { get; set; }
 		/// <summary>The colour of an item, by index; null for the layout's.</summary>
 		public Func<int, MenuColour?> ColourOf { get; set; }
 		/// <summary>A second line per item (a standing under a name), written to frames named SubPrefix + row when set.</summary>
@@ -436,6 +438,25 @@ namespace OpenFF
 			int last = Math.Min(_rows, Items.Count - Top) - 1;
 			if (_lastRow == _rows - 1 && r == 0 && Top + _rows < Items.Count) { Top += _rows; Show(); _lastRow = 0; return true; }
 			if (_lastRow == 0 && r == _rows - 1 && Top > 0) { Top = Math.Max(0, Top - _rows); Show(); _lastRow = Math.Min(_rows, Items.Count - Top) - 1; _menu.Focus(RowId(_lastRow)); return true; }
+			if (Wrap && Pages > 1)
+			{
+				// Up from the very first item: the last item, on the last page (the ring only wrapped to the first page's bottom row).
+				if (_lastRow == 0 && r == _rows - 1 && Top == 0)
+				{
+					Top = (Pages - 1) * _rows; Show();
+					int bottom = Math.Min(_rows, Items.Count - Top) - 1;
+					_lastRow = bottom; _menu.Focus(RowId(bottom));
+					return true;
+				}
+				// Down from the very last item: the first item, on the first page.
+				int prev = Math.Min(_rows, Items.Count - Top) - 1;
+				if (_lastRow == prev && r == (prev + 1) % _rows && Top + _rows >= Items.Count)
+				{
+					Top = 0; Show();
+					_lastRow = 0; _menu.Focus(RowId(0));
+					return true;
+				}
+			}
 			if (r > last && last >= 0) { _menu.Focus(RowId(last)); _lastRow = last; return true; }
 			_lastRow = r;
 			return true;
