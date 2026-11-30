@@ -273,8 +273,47 @@ namespace OpenFF.Content
 			return all.Count > 0 ? all[0].Path : null;
 		}
 
-		/// <summary>Every Steam library root, starting with Steam's own.</summary>
+		/// <summary>Every Steam library root, starting with Steam's own; on Linux also a library on an SD card or USB drive that Steam's list does not name.</summary>
 		private static IEnumerable<string> Libraries()
+		{
+			foreach (string library in SteamLibraries())
+			{
+				yield return library;
+			}
+			if (!OperatingSystem.IsLinux())
+			{
+				yield break;
+			}
+			// The Steam Deck mounts an SD card at /run/media/mmcblk0p1 (other systems: /run/media/<user>/<label>, /media/<user>/<label>).
+			// Steam normally lists such a library in libraryfolders.vdf, so this only matters when it does not.
+			List<string> roots = new List<string> { "/run/media/mmcblk0p1" };
+			foreach (string mounts in new[] { "/run/media", "/media" })
+			{
+				try
+				{
+					if (!Directory.Exists(mounts)) continue;
+					foreach (string user in Directory.GetDirectories(mounts))
+					{
+						roots.Add(user);
+						foreach (string drive in Directory.GetDirectories(user)) roots.Add(drive);
+					}
+				}
+				catch (Exception)
+				{
+					// Unreadable: the next.
+				}
+			}
+			foreach (string root in roots)
+			{
+				bool there = false;
+				try { there = Directory.Exists(Path.Combine(root, "steamapps")); }
+				catch (Exception) { }
+				if (there) yield return root;
+			}
+		}
+
+		/// <summary>Steam's own root, then every library libraryfolders.vdf names.</summary>
+		private static IEnumerable<string> SteamLibraries()
 		{
 			string steam = SteamRoot();
 			if (string.IsNullOrEmpty(steam))

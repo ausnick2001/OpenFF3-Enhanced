@@ -22,10 +22,16 @@ namespace OpenFF.Client
 	{
 		private const string Title = "OpenFF3 Enhanced";
 
-		private const string Explain =
-			"OpenFF3 Enhanced could not find your copy of Final Fantasy III (3D Remake).\n\n" +
-			"Click OK and choose the game's folder - the one that holds FF3_Win32.exe, for example " +
-			"...\\steamapps\\common\\FINAL FANTASY III. It is remembered, so you are only asked once.";
+		private static string Explain => OperatingSystem.IsLinux()
+			? "OpenFF3 Enhanced could not find your copy of Final Fantasy III (3D Remake).\n\n" +
+			  "Click OK and choose the game's folder - the one that holds FF3_Win32.exe. On a Steam Deck that is usually\n" +
+			  "/home/deck/.local/share/Steam/steamapps/common/FINAL FANTASY III\n" +
+			  "or, if the game is on the SD card,\n" +
+			  "/run/media/mmcblk0p1/steamapps/common/FINAL FANTASY III\n" +
+			  "(.local is a hidden folder: press Ctrl+H in the folder window to show it). It is remembered, so you are only asked once."
+			: "OpenFF3 Enhanced could not find your copy of Final Fantasy III (3D Remake).\n\n" +
+			  "Click OK and choose the game's folder - the one that holds FF3_Win32.exe, for example " +
+			  "...\\steamapps\\common\\FINAL FANTASY III. It is remembered, so you are only asked once.";
 
 		/// <summary>
 		/// Explains, then lets the player choose the game's folder until it is one or they give up. True when a folder

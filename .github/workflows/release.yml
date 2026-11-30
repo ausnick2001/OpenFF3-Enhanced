@@ -96,6 +96,17 @@ jobs:
           # A launcher that works from anywhere (and from a Steam shortcut): it runs the game from its own folder.
           printf '%s\n' '#!/bin/sh' 'cd "$(dirname "$0")" || exit 1' 'exec ./"OpenFF3 Enhanced" "$@"' > "$OUT/openff3-enhanced.sh"
           chmod +x "$OUT/openff3-enhanced.sh"
+          # A launcher to double-click in the Deck's Desktop Mode (no terminal): it runs the script beside it, from wherever the folder is.
+          cat > "$OUT/OpenFF3-Enhanced.desktop" <<'DESKTOP'
+          [Desktop Entry]
+          Type=Application
+          Name=OpenFF3 Enhanced
+          Comment=Final Fantasy III (3D Remake), enhanced
+          Exec=sh -c 'cd "$(dirname "%k")" && exec ./openff3-enhanced.sh'
+          Terminal=false
+          Categories=Game;
+          DESKTOP
+          chmod +x "$OUT/OpenFF3-Enhanced.desktop"
           cd dist
           tar -czf "OpenFF3-Enhanced-$VERSION-linux-x64.tar.gz" OpenFF3-Enhanced
           sha256sum "OpenFF3-Enhanced-$VERSION-linux-x64.tar.gz" > "OpenFF3-Enhanced-$VERSION-linux-x64.tar.gz.sha256"

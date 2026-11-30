@@ -5,6 +5,12 @@ repository. Windows 10/11, x64; the .NET runtime is inside, nothing to install. 
 
 ## 1.0.2 - OpenFF3 Enhanced (2026-11-30)
 
+**Added**
+- Steam Deck / Linux: the download now holds `OpenFF3-Enhanced.desktop`, a launcher you can double-click in Desktop Mode instead of opening a terminal and typing `./openff3-enhanced.sh`. It is new and has had little testing, so the terminal way below still works.
+
+**Changed**
+- Steam Deck / Linux: a game on the SD card (or another drive Steam can see) is now found without asking, and when the game's folder does have to be chosen by hand the window names the usual Deck folders and reminds you that `.local` is hidden (Ctrl+H shows it).
+
 **Fixed**
 - The Gambits picker (the list of conditions and actions): pressing Up on the first entry now takes you to the last entry on the last page, and Down on the last entry to the first, instead of landing on the bottom row of the first page.
 - Battle menu, the weapons screen reached from the Items list (R. Hand / L. Hand): the pointing hand covered the first letters of the weapon's name whenever the battle menu size was below 100%. It now stands left of the name at every size.
@@ -22,10 +28,12 @@ Make sure you have Final Fantasy III 3D installed from either Steam or GOG (GOG 
 2. Switch to Desktop Mode (Steam button > Power > Switch to Desktop).
 3. In the Deck's web browser, download `OpenFF3-Enhanced-1.0.2-linux-x64.tar.gz` from the GitHub release page.
 4. Open your Downloads folder, right-click the file and choose Extract > Extract archive here.
-5. Open the extracted folder, right-click an empty space and choose Open Terminal Here.
-6. Type `./openff3-enhanced.sh` and press Enter. (If it says permission denied, run `chmod +x openff3-enhanced.sh "OpenFF3 Enhanced"` once and try again.) Don't run the .dll file.
-7. The first time, if the game asks where Final Fantasy III is, choose the game's folder, the one that contains FF3_Win32.exe. It is usually /home/deck/.local/share/Steam/steamapps/common/FINAL FANTASY III (or the same path on your SD card). It remembers your choice.
-8. If it gives an error when downloading the HD textures, they can be downloaded manually from here: https://github.com/ausnick2001/OpenFF3-Enhanced/releases/tag/hd-textures then just copy and paste into your "mods" folder in the game directory (make sure you download and extract the update into the textures folder as well, saying yes when it asks you to overwrite the files).
+5. Open the extracted folder and double-click `OpenFF3-Enhanced.desktop`. If the Deck asks whether to run or trust it, choose yes.
+6. The first time, if the game asks where Final Fantasy III is, choose the game's folder, the one that contains FF3_Win32.exe. It is usually /home/deck/.local/share/Steam/steamapps/common/FINAL FANTASY III, or /run/media/mmcblk0p1/steamapps/common/FINAL FANTASY III if the game is on your SD card. (.local is a hidden folder: press Ctrl+H in the folder window to show it.) It remembers your choice.
+
+**If double-clicking does not work**, start it from a terminal instead, the way earlier versions did: in the extracted folder, right-click an empty space and choose Open Terminal Here, then type `./openff3-enhanced.sh` and press Enter. (If it says permission denied, run `chmod +x openff3-enhanced.sh "OpenFF3 Enhanced"` once and try again.) Don't run the .dll file. Then carry on from step 6 above.
+
+If it gives an error when downloading the HD textures, they can be downloaded manually from here: https://github.com/ausnick2001/OpenFF3-Enhanced/releases/tag/hd-textures then just copy and paste into your "mods" folder in the game directory (make sure you download and extract the update into the textures folder as well, saying yes when it asks you to overwrite the files).
 
 To play from Game Mode: in Desktop Mode, open Steam, choose Games > Add a Non-Steam Game to My Library > Browse, set the file filter to All files, pick openff3-enhanced.sh and add it.
 
