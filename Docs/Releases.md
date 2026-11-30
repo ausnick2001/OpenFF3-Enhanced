@@ -37,7 +37,27 @@ repository. Windows 10/11, x64; the .NET runtime is inside, nothing to install. 
 - The turn order bar numbered the monsters by their place in the monster party, so E1 was often not the one at the top. They are now numbered from the top of the screen down: E1 is the highest, then E2, and so on.
 - The border of the help bar at the top of the battle screen (and the foe name box) broke in a spot at the smaller battle menu sizes (85% and below). Its frame pieces overlapped more than they do at full size; they now overlap as they do at 100%.
 
-**Instructions:** make sure you have Final Fantasy III 3D installed from either Steam or GOG (GOG is untested but should work). Download the zip below, unzip it anywhere, run `OpenFF3 Enhanced.exe` and play. If you already have 0.9.7 or later, the game offers this update itself; your saves and settings in `userdata` are kept.
+**Instructions**
+
+**Windows**
+
+Make sure you have Final Fantasy III 3D installed from either Steam or GOG (GOG is untested but should work). Download the zip below, unzip it anywhere, run `OpenFF3 Enhanced.exe` and play. If you already have 0.9.7 or later, the game offers this update itself; your saves and settings in `userdata` are kept.
+
+**Steam Deck / Linux (experimental)**
+
+1. In Game Mode, make sure Final Fantasy III (the 3D remake) is installed from Steam on your Deck.
+2. Switch to Desktop Mode (Steam button > Power > Switch to Desktop).
+3. In the Deck's web browser, download `OpenFF3-Enhanced-1.0.0-linux-x64.tar.gz` from the GitHub release page.
+4. Open your Downloads folder, right-click the file and choose Extract > Extract archive here.
+5. Open the extracted folder, right-click an empty space and choose Open Terminal Here.
+6. Type `./openff3-enhanced.sh` and press Enter. (If it says permission denied, run `chmod +x openff3-enhanced.sh "OpenFF3 Enhanced"` once and try again.) Don't run the .dll file.
+7. The first time, if the game asks where Final Fantasy III is, choose the game's folder, the one that contains FF3_Win32.exe. It is usually /home/deck/.local/share/Steam/steamapps/common/FINAL FANTASY III (or the same path on your SD card). It remembers your choice.
+
+To play from Game Mode: in Desktop Mode, open Steam, choose Games > Add a Non-Steam Game to My Library > Browse, set the file filter to All files, pick openff3-enhanced.sh and add it.
+
+This build is experimental and has had little testing on the Deck, so if something goes wrong please report it on GitHub with your logs/ff3.log.
+
+
 
 ## 0.9.15 - OpenFF3 Enhanced (2026-11-27)
 
