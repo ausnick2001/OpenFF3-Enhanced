@@ -3,6 +3,32 @@
 Unzip anywhere and run `OpenFF3 Enhanced.exe` to play. The Crystal editor is a separate download (the "Crystal editing tools" release), only for those who wish to edit the game or make mods. It needs the Steam or GOG copies of the games on the machine (Final Fantasy III the 3D remake); none of this data is in the zip or in this
 repository. Windows 10/11, x64; the .NET runtime is inside, nothing to install. The game keeps its saves and settings in a `userdata` folder beside `OpenFF3 Enhanced.exe`.
 
+## 1.0.2 - OpenFF3 Enhanced (2026-11-30)
+
+**Fixed**
+- Steam Deck and other Linux systems: the in-game HD texture download stopped with a "not enough room" message even when the disk had plenty of space. The check was measuring the system partition instead of the disk the game and its mods folder are on. It now checks the right folders, and the numbers it sees are written to the log. If the download still fails, please report it on GitHub with your logs/ff3.log; the manual install in the instructions below always works.
+
+**Instructions**
+
+**Windows**
+
+Make sure you have Final Fantasy III 3D installed from either Steam or GOG (GOG is untested but should work). Download the zip below, unzip it anywhere, run `OpenFF3 Enhanced.exe` and play. If you already have 0.9.7 or later, the game offers this update itself; your saves and settings in `userdata` are kept.
+
+**Steam Deck / Linux (experimental)**
+
+1. In Game Mode, make sure Final Fantasy III (the 3D remake) is installed from Steam on your Deck.
+2. Switch to Desktop Mode (Steam button > Power > Switch to Desktop).
+3. In the Deck's web browser, download `OpenFF3-Enhanced-1.0.2-linux-x64.tar.gz` from the GitHub release page.
+4. Open your Downloads folder, right-click the file and choose Extract > Extract archive here.
+5. Open the extracted folder, right-click an empty space and choose Open Terminal Here.
+6. Type `./openff3-enhanced.sh` and press Enter. (If it says permission denied, run `chmod +x openff3-enhanced.sh "OpenFF3 Enhanced"` once and try again.) Don't run the .dll file.
+7. The first time, if the game asks where Final Fantasy III is, choose the game's folder, the one that contains FF3_Win32.exe. It is usually /home/deck/.local/share/Steam/steamapps/common/FINAL FANTASY III (or the same path on your SD card). It remembers your choice.
+8. If it gives an error when downloading the HD textures, they can be downloaded manually from here: https://github.com/ausnick2001/OpenFF3-Enhanced/releases/tag/hd-textures then just copy and paste into your "mods" folder in the game directory (make sure you download and extract the update into the textures folder as well, saying yes when it asks you to overwrite the files).
+
+To play from Game Mode: in Desktop Mode, open Steam, choose Games > Add a Non-Steam Game to My Library > Browse, set the file filter to All files, pick openff3-enhanced.sh and add it.
+
+This build is experimental and has had little testing on the Deck, so if something goes wrong please report it on GitHub with your logs/ff3.log.
+
 ## 1.0.1 - OpenFF3 Enhanced (2026-11-30)
 
 **Added**

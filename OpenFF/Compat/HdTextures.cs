@@ -491,16 +491,30 @@ namespace OpenFF.Client
 		{
 			try
 			{
-				string a = Path.GetPathRoot(Path.GetFullPath(work)), b = Path.GetPathRoot(Path.GetFullPath(mods));
+				// OpenFF: the folders themselves, not Path.GetPathRoot: on Linux every path's root is "/", so the room was measured on the
+				// system partition (a few GB on a Steam Deck) instead of the disk the game and the pack really live on.
+				string a = Existing(work), b = Existing(mods);
+				DriveInfo da = new DriveInfo(a), db = new DriveInfo(b);
 				long need = installed + 200L * 1048576;
 				long tempNeed = download + 100L * 1048576;
-				bool same = string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+				bool same = OperatingSystem.IsWindows()
+					? string.Equals(Path.GetPathRoot(a), Path.GetPathRoot(b), StringComparison.OrdinalIgnoreCase)
+					: da.TotalSize == db.TotalSize && string.Equals(da.DriveFormat, db.DriveFormat, StringComparison.Ordinal);
 				if (same) { need += download; tempNeed = 0; }
-				if (new DriveInfo(b).AvailableFreeSpace < need) throw new IOException("not enough room on " + b + " - it needs about " + Gb(need) + " GB free");
-				if (!same && new DriveInfo(a).AvailableFreeSpace < tempNeed) throw new IOException("not enough room on " + a + " (the temp folder) - it needs about " + Gb(tempNeed) + " GB free");
+				Log.First(LogChannel.General, "hdtextures-room", 4, () => "hd textures: room " + Gb(db.AvailableFreeSpace) + " GB free in " + b + ", needs " + Gb(need) + " GB; temp " + Gb(da.AvailableFreeSpace) + " GB free in " + a + (same ? " (same disk)" : ", needs " + Gb(tempNeed) + " GB"));
+				if (db.AvailableFreeSpace < need) throw new IOException("not enough room in " + b + " - it needs about " + Gb(need) + " GB free");
+				if (!same && da.AvailableFreeSpace < tempNeed) throw new IOException("not enough room in " + a + " (the temp folder) - it needs about " + Gb(tempNeed) + " GB free");
 			}
 			catch (IOException) { throw; }
 			catch (Exception) { /* a drive that will not say: carry on */ }
+		}
+
+		/// <summary>The nearest folder that exists at or above path (a folder not made yet has no disk to ask).</summary>
+		private static string Existing(string path)
+		{
+			string p = Path.GetFullPath(path);
+			while (!string.IsNullOrEmpty(p) && !Directory.Exists(p)) p = Path.GetDirectoryName(p);
+			return string.IsNullOrEmpty(p) ? Path.GetPathRoot(Path.GetFullPath(path)) : p;
 		}
 
 		private static string Gb(long bytes) => (bytes / 1073741824.0).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
