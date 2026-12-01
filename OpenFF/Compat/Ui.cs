@@ -465,34 +465,54 @@ namespace OpenFF.Client
 			return Color.White;
 		}
 
-		/// <summary>Whether a pad is connected: the hints show its buttons; with none, the keyboard's keys.</summary>
+		/// <summary>Whether the hints show a pad's buttons: a pad is connected and it, not the keyboard, was the last thing used (with no pad, or Settings > Button icons on Keyboard, the keyboard's keys).</summary>
 		public static bool PadConnected
 		{
 			get
 			{
 				if (Family == PadFamily.Keyboard) return false;   // the player picked the keys
+				bool any = false;
 				for (int i = 0; i < 4; i++)
 				{
-					try { if (GamePad.GetState((PlayerIndex)i).IsConnected) return true; } catch (Exception) { }
+					try { if (GamePad.GetState((PlayerIndex)i).IsConnected) { any = true; break; } } catch (Exception) { }
 				}
-				return false;
+				if (!any) { _lastWasPad = true; _padSig = 0; _keySig = 0; return false; }
+				SampleLastInput();
+				return _lastWasPad;
 			}
 		}
 
-		/// <summary>The keyboard's key for a pad button, as the client's screens take them: Enter confirms, Esc goes back.</summary>
-		public static string KeyName(PadButton button)
+		// The last input device: a pad plugged in shows its buttons until a key goes down, and the keys until a pad button is pressed or a stick pushed. The mouse changes nothing.
+		private static bool _lastWasPad = true;
+		private static int _padSig, _keySig;
+		private static long _lastSampleTick;
+
+		private static void SampleLastInput()
 		{
-			switch (button)
+			long now = System.Diagnostics.Stopwatch.GetTimestamp();
+			if (now - _lastSampleTick < System.Diagnostics.Stopwatch.Frequency / 60) return;   // once a frame is plenty: the hints ask many times a frame
+			_lastSampleTick = now;
+			int keySig = 0, padSig = 0;
+			try
 			{
-				case PadButton.A: return "Enter";
-				case PadButton.B: return "Esc";
-				case PadButton.X: return "C";
-				case PadButton.Y: return "V";
-				case PadButton.Start: return "Esc";
-				case PadButton.L: return "Q";
-				default: return "E";
+				foreach (Keys k in Keyboard.GetState().GetPressedKeys()) keySig = keySig * 31 + (int)k + 1;
+				for (int i = 0; i < 4; i++)
+				{
+					GamePadState pad = GamePad.GetState((PlayerIndex)i);
+					if (!pad.IsConnected) continue;
+					int s = 0;
+					foreach (Buttons b in Enum.GetValues(typeof(Buttons))) if (pad.IsButtonDown(b)) s = s * 31 + (int)b + 7;   // Buttons holds the d-pad and the stick directions at a 0.5 push too, so a drifting stick does not count
+					padSig = padSig * 17 + s;
+				}
 			}
+			catch (Exception) { return; }
+			if (keySig != _keySig && keySig != 0) _lastWasPad = false;
+			else if (padSig != _padSig && padSig != 0) _lastWasPad = true;
+			_keySig = keySig; _padSig = padSig;
 		}
+
+		/// <summary>The keyboard's key for a pad button, as the client's screens take them: Enter confirms, Esc goes back.</summary>
+		public static string KeyName(PadButton button) => KeyBindings.HintName(button);
 
 		private static int CapSize(int size) => Math.Max(6, size - 2);
 

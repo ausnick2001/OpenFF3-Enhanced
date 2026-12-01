@@ -49,7 +49,7 @@ namespace OpenFF.Client
 			bool key = false, pad = false;
 			try
 			{
-				key = DesktopInput.Injected.Contains(Keys.F) || (DesktopInput.GameHasKeyboard && Keyboard.GetState().IsKeyDown(Keys.F));
+				key = KeyBindings.Injected("auto") || (DesktopInput.GameHasKeyboard && KeyBindings.Down("auto", Keyboard.GetState()));
 				// FF4: C as well, the key Steam's FF4 shows for it ("C Auto battle").
 				if (GameProfile.IsFf4) key |= DesktopInput.Injected.Contains(Keys.C) || (DesktopInput.GameHasKeyboard && Keyboard.GetState().IsKeyDown(Keys.C));
 				pad = DesktopInput.GameHasKeyboard && DesktopInput.PadAutoHeld();
@@ -450,12 +450,12 @@ namespace OpenFF.Client
 			}
 		}
 
-		/// <summary>The auto-battle button's name as the game's own text shows it ("%key_assign8%": the tips, the help pages, the command hint): the pad's button when one is connected, else the keyboard's F.</summary>
+		/// <summary>The auto-battle button's name as the game's own text shows it ("%key_assign8%": the tips, the help pages, the command hint): the pad's button when one is connected, else the keyboard's key for it (F by default).</summary>
 		internal static string TextLabel()
 		{
 			(string _, string ps, string other) = BoundButton();
-			bool padOn = DesktopInput.PadConnected && !string.IsNullOrEmpty(ps);
-			return padOn ? (Ui.PlayStationPad ? ps : other) : "F";
+			bool padOn = Ui.PadConnected && !string.IsNullOrEmpty(ps);
+			return padOn ? (Ui.PlayStationPad ? ps : other) : KeyBindings.AutoName();
 		}
 
 		// OpenFF: on a window wider than 16:9 this screen is drawn in the centred 16:9 frame (WideScreen), as it always was on 16:9.
@@ -476,8 +476,8 @@ namespace OpenFF.Client
 			string words = "Auto battle";
 			// The pad button auto battle is on (settings.json "pad": "auto", the Controller configuration page): its picture and name.
 			(string chip, string psName, string otherName) = BoundButton();
-			bool padOn = DesktopInput.PadConnected && !string.IsNullOrEmpty(psName);
-			string key = padOn ? (Ui.PlayStationPad ? psName : otherName) : "F";
+			bool padOn = Ui.PadConnected && !string.IsNullOrEmpty(psName);
+			string key = padOn ? (Ui.PlayStationPad ? psName : otherName) : KeyBindings.AutoName();
 			// The hint belongs to the party's menu: it shrinks and moves with it about the menu's bottom right corner.
 			float k = BattleSizing.PartyBox;
 			(float anchorX, float anchorY) = BattleHud.PartyAnchor();

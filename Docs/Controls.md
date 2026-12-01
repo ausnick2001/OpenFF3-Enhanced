@@ -3,6 +3,15 @@
 Keyboard and game pad are fed into the game's own DS-style pad, so they work in every menu and
 on the field. Mods read both through `Game.Input`.
 
+The keys in the table are the defaults. On FF3 they can be changed in the client's menu (Esc > Settings >
+Keyboard configuration): pick a button, then press the key you want for it. Each button takes up to three keys:
+Left / Right on that page chooses which of the three, Delete clears one, and *Reset to the defaults* puts them all back.
+A key another button had goes to this one (that button keeps its other key, or takes the one you replaced), so no key
+does two jobs and no button is left without one. The choices are kept in `settings.json` under `keys` (key names as MonoGame writes
+them: `Z`, `Space`, `LeftShift`...). Esc (the client's menu, and Back in the game's menus), Alt+Enter, F9 and F12
+stay fixed, and so do the keys the client's own menus steer with (arrows, WASD, Enter, Space, Z, X, Backspace),
+so a bad choice can never lock you out. M still opens the overworld map unless you give M to a button.
+
 |Input|Action|
 |-|-|
 |Arrow keys / WASD|D-pad|
@@ -38,3 +47,4 @@ keys (d-pad picks, A types, B deletes, Start is Done).
 * **Menu tabs:** X / Y (C / V) turn a menu's tabs, such as Items / Key Items or Config 1 / 2.
 L / R do too where they are not the character switch.
 
+The on-screen button prompts follow the device you used last: with a controller plugged in they show its buttons until you press a key, then the keyboard's keys, and the controller's again as soon as you press one of its buttons. Settings > Button icons set to Keyboard always shows keys.

@@ -44,24 +44,7 @@ namespace OpenFF.Client
 		private const int PadX = 1024;
 		private const int PadY = 2048;
 
-		/// <summary>Keyboard bindings, provisional - worth making configurable later. FF4 has its own (Ff4Bindings).</summary>
-		private static readonly (Keys Key, int Bit)[] Ff3Bindings =
-		{
-			(Keys.Up, PadUp),          (Keys.W, PadUp),
-			(Keys.Down, PadDown),      (Keys.S, PadDown),
-			(Keys.Left, PadLeft),      (Keys.A, PadLeft),
-			(Keys.Right, PadRight),    (Keys.D, PadRight),
-
-			(Keys.Z, PadA),            (Keys.Space, PadA),      (Keys.Enter, PadA),
-			(Keys.X, PadB),            (Keys.Back, PadB),       // Esc: Back in the game's menus, else the client's own menu (PauseMenu)
-
-			(Keys.C, PadX),
-			(Keys.V, PadY),
-			(Keys.Q, PadL),
-			(Keys.E, PadR),
-			(Keys.RightControl, PadStart),
-			(Keys.RightShift, PadSelect)
-		};
+		// FF3's keys are KeyBindings' (the Keyboard configuration page, settings.json "keys"); FF4 has its own fixed ones (Ff4Bindings).
 
 		/// <summary>FF4's keys as the Steam game has them (FF4.ini's defaults): Enter confirms, Backspace cancels, C is the X
 		/// button (auto battle), Z the Y button (a target's "switch to all"); one key each, and WASD beside the arrows. Tab
@@ -85,7 +68,7 @@ namespace OpenFF.Client
 			(Keys.RightShift, PadSelect)
 		};
 
-		private static (Keys Key, int Bit)[] PadBindings => GameProfile.IsFf4 ? Ff4Bindings : Ff3Bindings;
+		private static (Keys Key, int Bit)[] PadBindings => GameProfile.IsFf4 ? Ff4Bindings : KeyBindings.PadTable;
 
 		/// <summary>
 		/// Pad bits held this frame. AppShell.getKeyEvent ORs this into the game's
@@ -161,7 +144,7 @@ namespace OpenFF.Client
 				// is held, because B is also cancel and menus read it as an edge. A pad's
 				// right trigger does the same.
 				const int directions = PadUp | PadDown | PadLeft | PadRight;
-				if ((bits & directions) != 0 && (keys.IsKeyDown(Keys.LeftShift) || _padRun))
+				if ((bits & directions) != 0 && (KeyBindings.Down("run", keys) || _padRun))
 				{
 					bits |= PadB;
 				}
@@ -414,7 +397,7 @@ namespace OpenFF.Client
 			}
 			// FF4's field takes Tab for the menu, as Steam's ("Tab Menu"): held, it speeds a fight or a scene only.
 			bool tabFast = !(GameProfile.IsFf4 && EngineApi.InWorld && !Ff4Battle.Active && !Ff4Cutscene.Active);
-			bool fast = _game != null && _game.IsActive && ((tabFast && Keyboard.GetState().IsKeyDown(Keys.Tab)) || GamePadFast());
+			bool fast = _game != null && _game.IsActive && ((tabFast && KeyBindings.Down("fast", Keyboard.GetState())) || GamePadFast());
 			GlobalScope.boost = fast ? 1 : 0;
 			// The player's speed (quality of life, F8) under Tab's: that many of the game's steps each frame.
 			return ((fast && _fastForwardFactor > 1) ? _fastForwardFactor : 1) * Qol.SpeedNow;

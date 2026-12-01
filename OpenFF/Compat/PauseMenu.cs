@@ -54,7 +54,10 @@ namespace OpenFF.Client
 				case Page.BattleMenus: return new Layout(new Rectangle(142, 36, 516, 434), 100, 31, 27, true);
 				case Page.Popups: return new Layout(new Rectangle(142, 50, 516, 390), 114, 38, 33, true);
 				case Page.Buttons: return new Layout(new Rectangle(142, 24, 516, 440), 92, 22, 19.5f, true);
-				case Page.Settings: return new Layout(new Rectangle(142, 8, 516, 470), 74, 26, 25f, true);
+				// Nineteen rows (seventeen keys, Reset, Back): a tight step, the panel taller, so the rows and the note under them clear the hints.
+				case Page.Keymap: return new Layout(new Rectangle(142, 4, 516, 474), 70, 19, 17f, true);
+				// Fourteen rows (Keyboard configuration joined): a step of 24, so the note under them clears the hints.
+				case Page.Settings: return new Layout(new Rectangle(142, 8, 516, 470), 74, 24, 23f, true);
 				case Page.Qol: return new Layout(new Rectangle(142, 12, 516, 466), 74, 28, 25f, true);   // eleven rows: grown up so the note under them clears the hints
 				default: return new Layout(new Rectangle(142, 50, 516, 414), 122, 31, 27, true);
 			}
@@ -65,10 +68,14 @@ namespace OpenFF.Client
 		/// <summary>The game stands still while the menu is open: its last frame stays under the menu.</summary>
 		public static bool HoldsGame => IsOpen;
 
-		private enum Page { Closed, Main, Settings, Buttons, Qol, Map, Text, Popups, BattleMenus, Quit }
+		private enum Page { Closed, Main, Settings, Buttons, Keymap, Qol, Map, Text, Popups, BattleMenus, Quit }
 		private Page _page = Page.Closed;
 		private int _selected;
 		private string _binding;            // the DS button being rebound, while a press is awaited
+		private string _keyBinding;         // the button whose keyboard key is being chosen, while a key is awaited (the Keyboard configuration page)
+		private int _keySlot;               // which of a button's three keys the Keyboard configuration page edits: 0 the first, 1 the second, 2 the third
+		private bool _deleteWas;            // Delete was down at the last look (it clears the chosen key once per press)
+		private HashSet<Keys> _keysHeld = new HashSet<Keys>();   // the keys down at the last look: only a key that goes down after is the choice
 		private int _previousPad, _previousPadRaw;
 		private KeyboardState _previousKeys;
 		private bool _mouseWasDown;
@@ -114,6 +121,15 @@ namespace OpenFF.Client
 			("a", "A  (confirm)"), ("b", "B  (cancel, run)"), ("x", "X  (menu)"), ("y", "Y  (overworld map)"), ("l", "L"), ("r", "R"),
 			("start", "Start  (OpenFF3 Enhanced menu)"), ("select", "Select  (change party leader)"), ("run", "Run (held)"), ("fast", "Fast-forward (held)"),
 			("auto", "Auto battle on / off (F)"), ("speed", "Speed up (F8)"), ("encounters", "Encounters on / off (F11)")
+		};
+
+		/// <summary>The Keyboard configuration page's rows: the button (KeyBindings' id) and its name.</summary>
+		private static readonly (string Key, string Label)[] KeyRows =
+		{
+			("up", "Up"), ("down", "Down"), ("left", "Left"), ("right", "Right"),
+			("a", "A  (confirm)"), ("b", "B  (cancel)"), ("x", "X  (menu)"), ("y", "Y  (overworld map)"), ("l", "L"), ("r", "R"),
+			("start", "Start"), ("select", "Select  (change party leader)"), ("run", "Run (held)"), ("fast", "Fast-forward (held)"),
+			("auto", "Auto battle on / off"), ("speed", "Speed up"), ("encounters", "Encounters on / off")
 		};
 
 		// The main page's rows: Abilities only with a mastery hero in the party.
@@ -234,6 +250,7 @@ namespace OpenFF.Client
 			if (_page == Page.Closed) return;
 			_page = Page.Closed;
 			_binding = null;
+			_keyBinding = null;
 			DisplaySettings.Current.Save();
 			Log.Write(LogChannel.General, "menu: closed; settings.json written");
 		}
@@ -273,6 +290,26 @@ namespace OpenFF.Client
 			_previousKeys = keys;
 			_wasDown.Clear();
 			foreach (Keys k in new[] { Keys.Up, Keys.Down, Keys.Left, Keys.Right, Keys.W, Keys.A, Keys.S, Keys.D, Keys.Enter, Keys.Space, Keys.Z, Keys.X, Keys.Back, Keys.Escape }) if (Down(keys, k)) _wasDown.Add(k);
+
+			if (_keyBinding != null)
+			{
+				// Awaiting a key for a button: the first key that goes down is it (every key is open to it, X and Z too); Esc, or the pad's B, gives up.
+				Keys[] downNow = keys.GetPressedKeys();
+				foreach (Keys k in downNow)
+				{
+					if (_keysHeld.Contains(k)) continue;
+					if (k == Keys.Escape) { _keyBinding = null; _note = ""; break; }
+					if (KeyBindings.Reserved(k)) { _note = KeyBindings.Name(k) + " is kept for the game: pick another key"; continue; }
+					string mine = KeyLabel(_keyBinding);
+					KeyBindings.Bind(_keyBinding, k, _keySlot, out string other);
+					_note = KeyBindings.Name(k) + " is now key " + (_keySlot + 1) + " of " + mine + (other != null ? "  (" + KeyLabel(other) + " has " + KeyBindings.Describe(other) + " now)" : "");
+					_keyBinding = null;
+					break;
+				}
+				if (_keyBinding != null && (edge & 2) != 0) { _keyBinding = null; _note = ""; }
+				_keysHeld = new HashSet<Keys>(downNow);
+				return;
+			}
 
 			if (_binding != null)
 			{
@@ -369,6 +406,19 @@ namespace OpenFF.Client
 						else { _page = Page.Settings; _selected = 11; }
 					}
 					break;
+				case Page.Keymap:
+					if (cancel) { _page = Page.Settings; _selected = 12; _note = ""; return; }
+					if (left || right) { _keySlot = (_keySlot + (right ? 1 : KeyBindings.MaxKeys - 1)) % KeyBindings.MaxKeys; _note = "key " + (_keySlot + 1) + " of " + KeyBindings.MaxKeys + " selected: press Enter on one to set it"; }
+					bool delete = keys.IsKeyDown(Keys.Delete) && !_deleteWas;
+					_deleteWas = keys.IsKeyDown(Keys.Delete);
+					if (delete && _selected < KeyRows.Length) _note = KeyBindings.Clear(KeyRows[_selected].Key, _keySlot) ? "key " + (_keySlot + 1) + " cleared" : "a button keeps at least one key";
+					if (confirm)
+					{
+						if (_selected < KeyRows.Length) { _keysHeld = new HashSet<Keys>(keys.GetPressedKeys()); _keyBinding = KeyRows[_selected].Key; _note = "press key " + (_keySlot + 1) + " for " + KeyRows[_selected].Label + "  (Esc gives up)"; }
+						else if (_selected == KeyRows.Length) { KeyBindings.Reset(); _note = "the defaults are back"; }
+						else { _page = Page.Settings; _selected = 12; _note = ""; }
+					}
+					break;
 				case Page.Quit:
 					if (_leave == "forget")
 					{
@@ -402,13 +452,14 @@ namespace OpenFF.Client
 			switch (_page)
 			{
 				case Page.Main: return MainRows().Length;
-				case Page.Settings: return 13;
+				case Page.Settings: return 14;
 				case Page.Qol: return QolRows;
 				case Page.Map: return MapRows;
 				case Page.Text: return TextRows;
 				case Page.Popups: return PopupRows;
 				case Page.BattleMenus: return 9;
 				case Page.Buttons: return DsButtons.Length + 2;
+				case Page.Keymap: return KeyRows.Length + 2;
 				case Page.Quit: return 2;
 				default: return 1;
 			}
@@ -494,6 +545,9 @@ namespace OpenFF.Client
 					if (confirm) { _page = Page.Buttons; _selected = 0; _note = ""; }
 					break;
 				case 12:
+					if (confirm) { _page = Page.Keymap; _selected = 0; _keySlot = 0; _note = "up to 3 keys for each function: Left/Right selects, Delete clears"; }
+					break;
+				case 13:
 					if (confirm) { _page = Page.Main; _selected = MainRow("settings"); s.Save(); }
 					break;
 			}
@@ -881,6 +935,27 @@ namespace OpenFF.Client
 			return all.Length > 40 ? on.Count + " on" : all;
 		}
 
+		/// <summary>A button's keys on the Keyboard configuration page: the chosen row shows all three slots with the one being edited in brackets.</summary>
+		private string KeyValue(string id, bool chosen)
+		{
+			if (!chosen) return KeyBindings.Describe(id);
+			Keys[] keys = KeyBindings.For(id);
+			string[] shown = new string[KeyBindings.MaxKeys];
+			for (int i = 0; i < shown.Length; i++)
+			{
+				string name = i < keys.Length ? KeyBindings.Name(keys[i]) : "-";
+				shown[i] = i == _keySlot ? "[" + name + "]" : name;
+			}
+			return string.Join("  /  ", shown) + (keys.Length > shown.Length ? "  /  ..." : "");
+		}
+
+		/// <summary>A button's name on the Keyboard configuration page.</summary>
+		private static string KeyLabel(string id)
+		{
+			foreach ((string Key, string Label) row in KeyRows) if (row.Key == id) return row.Label;
+			return id;
+		}
+
 		private static string Bound(string dsButton)
 		{
 			DisplaySettings.PadMap m = DisplaySettings.Current.Pad ?? new DisplaySettings.PadMap();
@@ -1035,17 +1110,20 @@ namespace OpenFF.Client
 						case 9: icon = UiTheme.Icon.Quality; return Kind.Page;
 						case 10: icon = UiTheme.Icon.Pad; return Kind.Stepper;
 						case 11: icon = UiTheme.Icon.Pad; return Kind.Page;
+						case 12: icon = UiTheme.Icon.Pad; return Kind.Page;
 						default: icon = UiTheme.Icon.Back; return Kind.None;
 					}
 				case Page.Buttons:
 					return row < DsButtons.Length ? Kind.Text : Kind.None;
+				case Page.Keymap:
+					return row < KeyRows.Length ? Kind.Text : Kind.None;
 				default:
 					icon = row == 0 ? UiTheme.Icon.Exit : UiTheme.Icon.Resume;
 					return Kind.None;
 			}
 		}
 
-		private UiTheme.Icon? TitleIcon() => _page == Page.Settings || _page == Page.Qol || _page == Page.Map || _page == Page.Text || _page == Page.Popups || _page == Page.BattleMenus ? UiTheme.Icon.Settings : _page == Page.Buttons ? UiTheme.Icon.Pad : _page == Page.Quit ? UiTheme.Icon.Exit : (UiTheme.Icon?)null;
+		private UiTheme.Icon? TitleIcon() => _page == Page.Settings || _page == Page.Qol || _page == Page.Map || _page == Page.Text || _page == Page.Popups || _page == Page.BattleMenus ? UiTheme.Icon.Settings : _page == Page.Buttons || _page == Page.Keymap ? UiTheme.Icon.Pad : _page == Page.Quit ? UiTheme.Icon.Exit : (UiTheme.Icon?)null;
 
 		// OpenFF: on a window wider than 16:9 this screen is drawn in the centred 16:9 frame (WideScreen), as it always was on 16:9.
 		public override void Draw(GameTime gameTime)
@@ -1087,7 +1165,7 @@ namespace OpenFF.Client
 			int count = Rows();
 			Layout layout = LayoutFor(_page);
 			Rectangle panel = layout.Panel;
-			bool compact = _page == Page.Buttons;
+			bool compact = _page == Page.Buttons || _page == Page.Keymap;
 			int rowSize = compact ? 9 : _page == Page.Main || _page == Page.Quit ? 12 : 11, titleSize = _page == Page.Main ? 19 : 16, subSize = 9, hintSize = 9, noteSize = 9;
 			float titleY = panel.Y + 16, dividerY = panel.Y + 62, hintY = panel.Bottom - 22;
 			UiTheme.Icon? titleIcon = TitleIcon();
@@ -1128,7 +1206,7 @@ namespace OpenFF.Client
 				float hx = panel.Right - 30;
 				for (int i = hints.Length - 1; i >= 0; i--) { hx -= Ui.HintWidth(graphics, hints[i].Item2, hintSize, 22, hints[i].Item1); hintX[i] = hx; hx -= 30; }
 				if (_page == Page.Main || _page == Page.Quit) { float shift = hintX[0] - (panel.X + 30); for (int i = 0; i < hintX.Length; i++) hintX[i] -= shift; }
-				if ((_page == Page.Settings || _page == Page.Buttons) && layout.Note && !string.IsNullOrEmpty(_note) && hints.Length > 0)
+				if ((_page == Page.Settings || _page == Page.Buttons || _page == Page.Keymap) && layout.Note && !string.IsNullOrEmpty(_note) && hints.Length > 0)
 				{
 					// The description's box ends with its words (and short of the button hints, which sit under the page's right half).
 					string said = char.ToUpperInvariant(_note[0]) + _note.Substring(1);
@@ -1171,7 +1249,7 @@ namespace OpenFF.Client
 			TrueTypeText.TitleFace = false;   // the menu uses the same face as the rest of the game
 			try
 			{
-				string title = _page == Page.Main ? "OpenFF3 Enhanced" : _page == Page.Settings ? "Settings" : _page == Page.Buttons ? "Controller configuration" : _page == Page.Qol ? "Quality of Life" : _page == Page.Map ? "Minimap" : _page == Page.Text ? "Text and Menus" : _page == Page.Popups ? "Damage popups" : _page == Page.BattleMenus ? "Battle menus" : _leave == "forget" ? "Are you sure?" : _leave == "reset" ? "Reset?" : "Exit game?";
+				string title = _page == Page.Main ? "OpenFF3 Enhanced" : _page == Page.Settings ? "Settings" : _page == Page.Buttons ? "Controller configuration" : _page == Page.Keymap ? "Keyboard configuration" : _page == Page.Qol ? "Quality of Life" : _page == Page.Map ? "Minimap" : _page == Page.Text ? "Text and Menus" : _page == Page.Popups ? "Damage popups" : _page == Page.BattleMenus ? "Battle menus" : _leave == "forget" ? "Are you sure?" : _leave == "reset" ? "Reset?" : "Exit game?";
 				// The main page's title is in the names font (fonts\names), when there is one; it is smaller by its scale, so drawn a size up.
 					OpenFF.Content.MenuText nameStyle = _page == Page.Main ? NameFace.Style : null;
 					int shownTitleSize = nameStyle != null ? titleSize + 4 : titleSize;
@@ -1181,6 +1259,7 @@ namespace OpenFF.Client
 				string sub = _page == Page.Main ? ""
 					: _page == Page.Settings ? "Kept in settings.json."
 					: _page == Page.Buttons ? "Pick one, then press its pad button."
+					: _page == Page.Keymap ? "Up to three keys each: Left / Right picks, Delete clears."
 					: _page == Page.Qol ? "Boosters, like the Pixel Remaster's."
 					: _page == Page.Map ? "A corner map for dungeons."
 					: _page == Page.Text ? ""
@@ -1279,6 +1358,7 @@ namespace OpenFF.Client
 		{
 			if (_page == Page.Settings || _page == Page.Qol || _page == Page.Map || _page == Page.Text || _page == Page.Popups || _page == Page.BattleMenus) return new[] { (Ui.PadButton.A, "Confirm"), (Ui.PadButton.B, "Back") };
 			if (_page == Page.Buttons) return new[] { (Ui.PadButton.A, _binding == null ? "Bind" : "Press a button"), (Ui.PadButton.B, "Back") };
+			if (_page == Page.Keymap) return new[] { (Ui.PadButton.A, _keyBinding == null ? "Bind" : "Press a key"), (Ui.PadButton.B, "Back") };
 			return new[] { (Ui.PadButton.A, "Select"), (Ui.PadButton.B, "Back") };
 		}
 
@@ -1465,8 +1545,13 @@ namespace OpenFF.Client
 						case 9: label = HdTextures.Installed ? "Reinstall HD textures" : "Download HD textures"; return;
 						case 10: label = "Button icons"; value = Ui.PadStyleName(s.PadStyle); return;
 						case 11: label = "Controller configuration..."; return;
+						case 12: label = "Keyboard configuration..."; return;
 						default: label = "Back"; return;
 					}
+				case Page.Keymap:
+					if (row < KeyRows.Length) { label = KeyRows[row].Label; value = _keyBinding == KeyRows[row].Key ? "press a key..." : KeyValue(KeyRows[row].Key, row == _selected); return; }
+					label = row == KeyRows.Length ? "Reset to the defaults" : "Back";
+					return;
 				case Page.Buttons:
 					if (row < DsButtons.Length) { label = DsButtons[row].Label; value = _binding == DsButtons[row].Key ? "press a button..." : Bound(DsButtons[row].Key); return; }
 					label = row == DsButtons.Length ? "Reset to the defaults" : "Back";

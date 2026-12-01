@@ -232,7 +232,7 @@ namespace OpenFF.Client
 		/// <summary>A button's name as the player presses it: the pad's, or the keyboard's key for it (DesktopInput).</summary>
 		public static string Button(MenuKey key)
 		{
-			bool pad = DesktopInput.PadConnected;
+			bool pad = Ui.PadConnected;
 			switch (key)
 			{
 				case MenuKey.X: return pad ? "X" : "C";
@@ -244,7 +244,7 @@ namespace OpenFF.Client
 		}
 
 		/// <summary>The confirm button's name: the pad's A, or the keyboard's Z.</summary>
-		public static string Confirm => DesktopInput.PadConnected ? "A" : "Z";
+		public static string Confirm => Ui.PadConnected ? "A" : "Z";
 
 		/// <summary>What an action does, for the help line.</summary>
 		public static string ActionHelp(Gambit rule)

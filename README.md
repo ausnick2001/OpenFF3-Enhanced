@@ -148,7 +148,7 @@ Some folders are named for where the tune plays (`BGM55 - Battle`, `BGM56 - Boss
 ## Controls
 
 Arrow keys move, **Enter** confirms, **Backspace** cancels, **Esc** opens the OpenFF3 Enhanced menu. Holding **Tab** fast-forwards. The Quality of Life menu also has a game speed option, and **F8** / **Shift+F8** change it while you play.
-Gamepads work too, with rebindable buttons (Settings > Controller configuration). L3 toggles the turbo, R3 toggles autobattle, Y (or **M** on the keyboard) opens the world map on the overworld, and Select changes the party leader. Pressing start brings up the OpenFF3 Enhanced menu where you can rebind the controls to your liking. The full list is in [Controls](Docs/Controls.md).
+The keyboard and gamepads both have rebindable buttons (Settings > Keyboard configuration and Settings > Controller configuration). L3 toggles the turbo, R3 toggles autobattle, Y (or **M** on the keyboard) opens the world map on the overworld, and Select changes the party leader. Pressing start brings up the OpenFF3 Enhanced menu where you can rebind the controls to your liking. The full list is in [Controls](Docs/Controls.md).
 
 
 ## Command line

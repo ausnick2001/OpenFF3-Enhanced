@@ -3,6 +3,36 @@
 Unzip anywhere and run `OpenFF3 Enhanced.exe` to play. The Crystal editor is a separate download (the "Crystal editing tools" release), only for those who wish to edit the game or make mods. It needs the Steam or GOG copies of the games on the machine (Final Fantasy III the 3D remake); none of this data is in the zip or in this
 repository. Windows 10/11, x64; the .NET runtime is inside, nothing to install. The game keeps its saves and settings in a `userdata` folder beside `OpenFF3 Enhanced.exe`.
 
+## 1.0.3 - OpenFF3 Enhanced (2026-12-01)
+
+**Added**
+- **Keyboard configuration.** The keyboard can now be rebound, just like the controller: Settings > Keyboard configuration... lists every button (directions, A, B, X, Y, L, R, Start, Select, Run, Fast-forward, Auto battle, Speed up, Encounters on/off) and each one can have up to three keys. Left / Right picks which of the three keys you are setting, Enter on a row then a key sets it, Delete clears one, and a Reset row puts the defaults back. A key already used by another button is taken from it, so nothing ever does two jobs; Esc, the Alt and Windows keys, F9, F12 and Print Screen are kept for the game. The button hints in the menus and in the game's text follow your keys. The choices are saved in `userdata\settings.json` and the defaults are the keys the game has always used.
+- **Button prompts follow what you are using.** With a controller plugged in, the on-screen prompts (the menus, the game's help text, the Auto battle prompt in battle) now show the controller's buttons until you press a key, then the keyboard's keys, and switch back when you press a controller button. Before, a plugged-in controller always showed its buttons even while you played on the keyboard. Settings > Button icons set to Keyboard still always shows keys.
+- The Auto battle prompt in battle now shows the keyboard key (F, or the one you chose) instead of the controller's R3 when you are on the keyboard.
+
+**Instructions**
+
+**Windows**
+
+Make sure you have Final Fantasy III 3D installed from either Steam or GOG (GOG is untested but should work). Download the zip below, unzip it anywhere, run `OpenFF3 Enhanced.exe` and play. If you already have 0.9.7 or later, the game offers this update itself; your saves and settings in `userdata` are kept.
+
+**Steam Deck / Linux (experimental)**
+
+1. In Game Mode, make sure Final Fantasy III (the 3D remake) is installed from Steam on your Deck.
+2. Switch to Desktop Mode (Steam button > Power > Switch to Desktop).
+3. In the Deck's web browser, download `OpenFF3-Enhanced-1.0.3-linux-x64.tar.gz` from the GitHub release page.
+4. Open your Downloads folder, right-click the file and choose Extract > Extract archive here.
+5. Open the extracted folder and double-click `OpenFF3-Enhanced.desktop`. If the Deck asks whether to run or trust it, choose yes.
+6. The first time, if the game asks where Final Fantasy III is, choose the game's folder, the one that contains FF3_Win32.exe. It is usually /home/deck/.local/share/Steam/steamapps/common/FINAL FANTASY III, or /run/media/mmcblk0p1/steamapps/common/FINAL FANTASY III if the game is on your SD card. (.local is a hidden folder: press Ctrl+H in the folder window to show it.) It remembers your choice.
+
+**If double-clicking does not work**, start it from a terminal instead, the way earlier versions did: in the extracted folder, right-click an empty space and choose Open Terminal Here, then type `./openff3-enhanced.sh` and press Enter. (If it says permission denied, run `chmod +x openff3-enhanced.sh "OpenFF3 Enhanced"` once and try again.) Don't run the .dll file. Then carry on from step 6 above.
+
+If it gives an error when downloading the HD textures, they can be downloaded manually from here: https://github.com/ausnick2001/OpenFF3-Enhanced/releases/tag/hd-textures then just copy and paste into your "mods" folder in the game directory (make sure you download and extract the update into the textures folder as well, saying yes when it asks you to overwrite the files).
+
+To play from Game Mode: in Desktop Mode, open Steam, choose Games > Add a Non-Steam Game to My Library > Browse, set the file filter to All files, pick openff3-enhanced.sh and add it.
+
+This build is experimental and has had little testing on the Deck, so if something goes wrong please report it on GitHub with your logs/ff3.log.
+
 ## 1.0.2 - OpenFF3 Enhanced (2026-11-30)
 
 **Added**

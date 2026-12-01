@@ -145,7 +145,7 @@ namespace OpenFF.Client
 			if (!idle)
 			{
 				KeyboardState keys = Keyboard.GetState();
-				down = keys.IsKeyDown(Keys.M) || DesktopInput.Injected.Contains(Keys.M);
+				down = !KeyBindings.IsBound(Keys.M) && (keys.IsKeyDown(Keys.M) || DesktopInput.Injected.Contains(Keys.M));   // M is the map's second key unless the player gave it to a button
 			}
 			_mapEdge = down && !_mapWas;
 			_mapWas = idle || down;
@@ -169,8 +169,8 @@ namespace OpenFF.Client
 			KeyboardState keys = Keyboard.GetState();
 			DisplaySettings.PadMap map = DisplaySettings.Current.Pad ?? new DisplaySettings.PadMap();
 			bool shift = keys.IsKeyDown(Keys.LeftShift) || keys.IsKeyDown(Keys.RightShift);
-			bool speed = keys.IsKeyDown(Keys.F8) || DesktopInput.Injected.Contains(Keys.F8) || PadHeld(map.SpeedUp);
-			bool encounters = keys.IsKeyDown(Keys.F11) || DesktopInput.Injected.Contains(Keys.F11) || PadHeld(map.Encounters);
+			bool speed = KeyBindings.DownOrInjected("speed", keys) || PadHeld(map.SpeedUp);
+			bool encounters = KeyBindings.DownOrInjected("encounters", keys) || PadHeld(map.Encounters);
 			if (speed && !_speedWas)
 			{
 				S.Speed = (int)Next(Array.ConvertAll(Speeds, x => (double)x), Speed, shift ? -1 : 1);
