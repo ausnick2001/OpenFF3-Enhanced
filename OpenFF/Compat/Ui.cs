@@ -465,7 +465,7 @@ namespace OpenFF.Client
 			return Color.White;
 		}
 
-		/// <summary>Whether the hints show a pad's buttons: a pad is connected and it, not the keyboard, was the last thing used (with no pad, or Settings > Button icons on Keyboard, the keyboard's keys).</summary>
+		/// <summary>Whether the hints show a pad's buttons. Settings > Button icons on Auto: a pad is connected and it, not the keyboard, was the last thing used. On PlayStation / Xbox / Switch: a pad is connected (always its buttons). On Keyboard, or with no pad: the keyboard's keys.</summary>
 		public static bool PadConnected
 		{
 			get
@@ -477,6 +477,7 @@ namespace OpenFF.Client
 					try { if (GamePad.GetState((PlayerIndex)i).IsConnected) { any = true; break; } } catch (Exception) { }
 				}
 				if (!any) { _lastWasPad = true; _padSig = 0; _keySig = 0; return false; }
+				if (NormalisePadStyle(Options.Get("padstyle") ?? DisplaySettings.Current.PadStyle) != "auto") return true;   // a pad style the player picked (PlayStation, Xbox, Switch) always shows its buttons while a pad is connected
 				SampleLastInput();
 				return _lastWasPad;
 			}

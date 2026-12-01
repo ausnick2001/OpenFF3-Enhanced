@@ -47,4 +47,4 @@ keys (d-pad picks, A types, B deletes, Start is Done).
 * **Menu tabs:** X / Y (C / V) turn a menu's tabs, such as Items / Key Items or Config 1 / 2.
 L / R do too where they are not the character switch.
 
-The on-screen button prompts follow the device you used last: with a controller plugged in they show its buttons until you press a key, then the keyboard's keys, and the controller's again as soon as you press one of its buttons. Settings > Button icons set to Keyboard always shows keys.
+The on-screen button prompts follow the device you used last: with a controller plugged in they show its buttons until you press a key, then the keyboard's keys, and the controller's again as soon as you press one of its buttons. This is Settings > Button icons on Auto; PlayStation, Xbox and Switch always show their own buttons, and Keyboard always shows keys.
