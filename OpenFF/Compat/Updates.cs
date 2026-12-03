@@ -53,7 +53,21 @@ namespace OpenFF.Client
 		private static readonly object _sync = new object();
 
 		/// <summary>The version running.</summary>
-		public static Version Current => typeof(Updates).Assembly.GetName().Version ?? new Version(0, 0);
+#if ANDROID
+		/// <summary>The app's version name (set by MainActivity from the package), and what hands a downloaded .apk to Android's installer.</summary>
+		public static Version AndroidVersion;
+		public static Action<string> InstallPackage;
+#endif
+		public static Version Current
+		{
+			get
+			{
+#if ANDROID
+				if (AndroidVersion != null) return AndroidVersion;
+#endif
+				return typeof(Updates).Assembly.GetName().Version ?? new Version(0, 0);
+			}
+		}
 
 		private static string TestFeed => Options.Get("update-feed");
 
@@ -63,6 +77,9 @@ namespace OpenFF.Client
 			get
 			{
 				if (Options.Get("no-update") != null) return false;
+#if ANDROID
+				return true;   // the release's .apk, handed to Android's installer
+#endif
 				// The updater is a Windows program; a Linux build is updated by downloading the new one.
 				if (!OperatingSystem.IsWindows()) return false;
 				if (TestFeed != null) return File.Exists(UpdaterPath);
@@ -138,6 +155,11 @@ namespace OpenFF.Client
 			}
 			using JsonDocument doc = JsonDocument.Parse(json);
 			JsonElement root = doc.RootElement;
+#if ANDROID
+			const string pkg = "-android.apk";
+#else
+			const string pkg = "-win-x64.zip";
+#endif
 			string tag = Str(root, "tag_name");
 			if (tag == null || !Version.TryParse(tag.TrimStart('v', 'V').Split('-')[0], out Version version)) return null;
 			Release r = new Release { Tag = tag, Version = version, Name = Str(root, "name"), Notes = Str(root, "body") ?? "" };
@@ -146,8 +168,8 @@ namespace OpenFF.Client
 				foreach (JsonElement a in assets.EnumerateArray())
 				{
 					string name = Str(a, "name") ?? "", url = Str(a, "browser_download_url");
-					if (name.EndsWith("-win-x64.zip", StringComparison.OrdinalIgnoreCase)) { r.ZipName = name; r.ZipUrl = url; r.ZipSize = a.TryGetProperty("size", out JsonElement s) && s.TryGetInt64(out long n) ? n : 0; }
-					else if (name.EndsWith("-win-x64.zip.sha256", StringComparison.OrdinalIgnoreCase)) r.ShaUrl = url;
+					if (name.EndsWith(pkg, StringComparison.OrdinalIgnoreCase)) { r.ZipName = name; r.ZipUrl = url; r.ZipSize = a.TryGetProperty("size", out JsonElement s) && s.TryGetInt64(out long n) ? n : 0; }
+					else if (name.EndsWith(pkg + ".sha256", StringComparison.OrdinalIgnoreCase)) r.ShaUrl = url;
 				}
 			}
 			return r.ZipUrl == null ? null : r;
@@ -199,6 +221,10 @@ namespace OpenFF.Client
 			{
 				try
 				{
+#if ANDROID
+					await InstallAndroid(r, token);
+					return;
+#endif
 					// Crystal (crystal.exe, in its own folder under the install) holds files the update replaces: it has to be closed first.
 					if (Process.GetProcessesByName("crystal").Length > 0) throw new InvalidOperationException("Crystal is open - close it, then update");
 					string dir = Path.Combine(Work, r.Tag);
@@ -250,6 +276,31 @@ namespace OpenFF.Client
 				}
 			});
 		}
+
+#if ANDROID
+		/// <summary>Android: download the release's .apk, check it against its .sha256, and hand it to the system's installer (which asks the player and replaces the app).</summary>
+		private static async Task InstallAndroid(Release r, CancellationToken token)
+		{
+			string dir = Path.Combine(Work, r.Tag);
+			if (Directory.Exists(dir)) Directory.Delete(dir, true);
+			Directory.CreateDirectory(dir);
+			string apk = Path.Combine(dir, r.ZipName ?? "update.apk");
+			await Download(r.ZipUrl, apk, token);
+
+			Now = Stage.Verifying;
+			if (r.ShaUrl == null) throw new InvalidDataException("the release has no .sha256 to check its download against");
+			string wanted = (await ReadText(r.ShaUrl, token)).Trim().Split(new[] { ' ', '\t', '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).FirstOrDefault() ?? "";
+			string have;
+			using (FileStream f = File.OpenRead(apk)) have = Convert.ToHexString(await SHA256.HashDataAsync(f, token));
+			if (!string.Equals(have, wanted, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("the download does not match the release's checksum - it was not installed");
+			Log.Write(LogChannel.General, "updates: " + r.ZipName + " checked (" + have.Substring(0, 12) + "...)");
+
+			Now = Stage.Installing;
+			if (InstallPackage == null) throw new InvalidOperationException("this build cannot install updates");
+			InstallPackage(apk);
+			Now = Stage.UpToDate;   // the system's installer is on screen now
+		}
+#endif
 
 		/// <summary>An argument quoted for a Windows command line: in quotes, its quotes escaped, the backslashes before them doubled.</summary>
 		/// <summary>The game's own exe name (what the release's zip must hold, and what the updater starts again): this process's, unless it runs under dotnet.</summary>

@@ -12,7 +12,7 @@
     <AssemblyName>OpenFF3Enhanced.Android</AssemblyName>
     <ApplicationId>com.openff.ff3enhanced</ApplicationId>
     <ApplicationTitle>OpenFF3 Enhanced</ApplicationTitle>
-    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationVersion>2</ApplicationVersion>
     <ApplicationDisplayVersion>1.0.3</ApplicationDisplayVersion>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
@@ -31,6 +31,22 @@
          the assemblies to native code instead of the JIT's slow first run. A bigger APK and a longer build. -->
     <AotAssemblies>true</AotAssemblies>
     <EnableLLVM>false</EnableLLVM>
+  </PropertyGroup>
+
+  <!-- A release you give to others: an .apk (Release defaults to an .aab, which cannot be installed by hand) signed with
+       your own key. Give the key's path on the command line, -p:OpenFFKeystore=C:\FF3\keys\openff3.keystore, and its
+       password in the environment variable OPENFF_KEYPASS. Without OpenFFKeystore the build is signed with the debug key,
+       as before (a phone that holds the debug-signed app must uninstall it before the release one goes on).
+       ApplicationVersion must go up by one with every release, or Android refuses to install it over the old one. -->
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(OpenFFKeystore)' != ''">
+    <AndroidKeyStore>true</AndroidKeyStore>
+    <AndroidSigningKeyStore>$(OpenFFKeystore)</AndroidSigningKeyStore>
+    <AndroidSigningKeyAlias>openff3</AndroidSigningKeyAlias>
+    <AndroidSigningKeyPass>env:OPENFF_KEYPASS</AndroidSigningKeyPass>
+    <AndroidSigningStorePass>env:OPENFF_KEYPASS</AndroidSigningStorePass>
   </PropertyGroup>
 
   <ItemGroup>

@@ -133,6 +133,12 @@ namespace OpenFF.Client
 			ModDraw.Attach(game);
 			EngineInput.Attach(game);
 			Minimap.Attach(game);
+			// Updates: a newer release's .apk on GitHub is offered on the title and handed to Android's installer.
+			try { string vn = PackageManager.GetPackageInfo(PackageName, 0).VersionName; if (Version.TryParse(vn, out Version av)) Updates.AndroidVersion = av; }
+			catch (Exception e) { AndroidLog.Error(Tag, "version: " + e); }
+			Updates.InstallPackage = apk => ApkInstaller.Install(this, apk);
+			UpdateScreen.Attach(game);
+			Updates.CheckAtStart();
 			// The HD textures, offered on the title when no mod carries them, and the pack's updates (the download is the same as the desktop's).
 			TexturesScreen.Attach(game);
 			HdTextures.CheckAtStart();
