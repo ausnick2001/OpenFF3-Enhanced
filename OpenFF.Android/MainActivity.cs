@@ -84,7 +84,8 @@ namespace OpenFF.Client
 			}
 			if (gameFolder == null)
 			{
-				Say("OpenFF3 Enhanced\n\nGame files not found.\n\nCopy the Final Fantasy III (Steam) game folder, the one that holds the \"files\" and \"sound\" folders, into:\n" + kept + "\n\n(that folder survives a reinstall; " + candidates[0] + " is also looked in)");
+				_kept = kept; _alt = candidates[0];
+				AskForGameFiles(null);
 				return;
 			}
 
@@ -219,6 +220,83 @@ namespace OpenFF.Client
 			view.SetBackgroundColor(Android.Graphics.Color.Rgb(20, 28, 60));
 			view.SetPadding(48, 48, 48, 48);
 			SetContentView(view);
+		}
+
+		// ---- "Game files not found": offer to find them on the device and copy them -------------------------------------
+		private const int PickRequest = 4711;
+		private string _kept, _alt;
+
+		private Button MakeButton(string label, Action act)
+		{
+			Button b = new Button(this) { Text = label };
+			b.Click += delegate { act(); };
+			return b;
+		}
+
+		private void Screen(string text, params Button[] buttons)
+		{
+			LinearLayout box = new LinearLayout(this) { Orientation = Orientation.Vertical };
+			box.SetBackgroundColor(Android.Graphics.Color.Rgb(20, 28, 60));
+			box.SetPadding(48, 48, 48, 48);
+			box.SetGravity(GravityFlags.Center);
+			TextView view = new TextView(this) { Text = text, TextSize = 16, Gravity = GravityFlags.Center };
+			view.SetTextColor(Android.Graphics.Color.White);
+			box.AddView(view);
+			foreach (Button b in buttons) { b.Focusable = true; box.AddView(b); }
+			SetContentView(box);
+			if (buttons.Length > 0) buttons[0].RequestFocus();
+		}
+
+		private void AskForGameFiles(string problem)
+		{
+			string text = "OpenFF3 Enhanced\n\nGame files not found.\n\n" + (problem != null ? problem + "\n\n" : "")
+				+ "Please place your \"Final Fantasy III\" folder (the one that holds \"files\" and \"sound\") into:\n" + _kept
+				+ "\n\nIf the files are already on this device, would you like to find them and copy them now?";
+			Screen(text,
+				MakeButton("Yes, find them", delegate
+				{
+					try
+					{
+						Intent pick = new Intent(Intent.ActionOpenDocumentTree);
+						StartActivityForResult(pick, PickRequest);
+					}
+					catch (Exception e) { AndroidLog.Error(Tag, "folder picker: " + e); AskForGameFiles("This device has no folder picker."); }
+				}),
+				MakeButton("No", delegate
+				{
+					Say("OpenFF3 Enhanced\n\nGame files not found.\n\nCopy the Final Fantasy III (Steam) game folder, the one that holds the \"files\" and \"sound\" folders, into:\n" + _kept + "\n\n(that folder survives a reinstall; " + _alt + " is also looked in)\n\nThen open the game again.");
+				}));
+		}
+
+		protected override void OnActivityResult(int requestCode, Result resultCode, Intent data)
+		{
+			base.OnActivityResult(requestCode, resultCode, data);
+			if (requestCode != PickRequest) return;
+			if (resultCode != Result.Ok || data?.Data == null) { AskForGameFiles(null); return; }
+			Android.Net.Uri tree = data.Data;
+			TextView progress = new TextView(this) { Text = "Looking in that folder...", TextSize = 18, Gravity = GravityFlags.Center, KeepScreenOn = true };
+			progress.SetTextColor(Android.Graphics.Color.White);
+			progress.SetBackgroundColor(Android.Graphics.Color.Rgb(20, 28, 60));
+			progress.SetPadding(48, 48, 48, 48);
+			SetContentView(progress);
+			System.Threading.Tasks.Task.Run(() =>
+			{
+				try
+				{
+					string rootId = GameFilesCopy.FindRoot(ContentResolver, tree, Android.Provider.DocumentsContract.GetTreeDocumentId(tree));
+					if (rootId == null) { RunOnUiThread(() => AskForGameFiles("That folder has no \"files\" and \"sound\" folders in it. Pick the Final Fantasy III folder itself.")); return; }
+					Directory.CreateDirectory(_kept);
+					GameFilesCopy.Copy(ContentResolver, tree, rootId, _kept, line => RunOnUiThread(() => progress.Text = "Copying the game files\n\n" + line + "\n\nPlease keep this screen open."));
+					// Starting the game a second time in this session leaves a blank screen: the app closes and is opened again.
+					RunOnUiThread(() => Screen("OpenFF3 Enhanced\n\nThe game files are copied.\n\nThe game needs to close now. Open it again to play.",
+						MakeButton("OK", delegate { Restart.CloseApp("game files copied"); })));
+				}
+				catch (Exception e)
+				{
+					AndroidLog.Error(Tag, "copying game files: " + e);
+					RunOnUiThread(() => AskForGameFiles("The copy stopped: " + e.Message));
+				}
+			});
 		}
 
 		private static string FirstLines(string text, int count)
