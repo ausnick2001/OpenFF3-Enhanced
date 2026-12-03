@@ -109,6 +109,16 @@ The easiest way to install is with the RecompLauncher (click above). However ins
 
 You need Windows 10 or 11 (64-bit).
 
+### Android (experimental)
+There is an Android version for handhelds with buttons, tested so far only on an AYN Thor. It has no touch controls. You still need your own copy of the game: copy your Final Fantasy III (3D remake) folder from Steam or GOG onto the device.
+
+1. Download `OpenFF3-Enhanced-<version>-android.apk` from [Releases](../../releases) on the device and tap it to install (Android asks you to allow installs from your browser the first time).
+2. Open the game and allow "All files access" when it asks, then open it again.
+3. If the game files are not found, choose *Yes, find them* and pick your Final Fantasy III folder (the one that holds `files` and `sound`): it is copied for you. Or copy it yourself into `/sdcard/OpenFF3/FF3`.
+4. Choose to download the HD textures when offered (about 0.8 GB, 1.4 GB on the device). The game closes afterwards; open it again.
+
+Your settings, saves, logs and mods live in `/sdcard/OpenFF3/app`. The game offers updates on the title screen.
+
 ### Your saves and settings
 
 Saves, settings and achievements are kept in a `userdata` folder next to `OpenFF3 Enhanced.exe`. Delete the game's folder and it all goes with it. The first time you start the game it copies any older saves and settings across from your AppData folder (`%APPDATA%\FF3` and `%LOCALAPPDATA%\OpenFF`) and leaves the originals where they were.
