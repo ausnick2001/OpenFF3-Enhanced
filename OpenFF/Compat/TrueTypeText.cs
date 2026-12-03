@@ -179,11 +179,14 @@ namespace OpenFF.Client
 			{
 				string windows = Environment.GetFolderPath(Environment.SpecialFolder.Fonts);
 				file = string.IsNullOrEmpty(windows) ? null : Path.Combine(windows, "times.ttf");
-				if (OperatingSystem.IsLinux() && (file == null || !File.Exists(file)))
+				if ((OperatingSystem.IsLinux() || OperatingSystem.IsAndroid()) && (file == null || !File.Exists(file)))
 				{
-					// No Windows fonts folder: a serif the distribution is likely to have.
+					// No Windows fonts folder: a serif the system is likely to have (Android's own are first).
 					foreach (string candidate in new[]
 					{
+						"/system/fonts/NotoSerif-Regular.ttf",
+						"/system/fonts/NotoSerif[wght].ttf",
+						"/system/fonts/DroidSerif-Regular.ttf",
 						"/usr/share/fonts/truetype/liberation/LiberationSerif-Regular.ttf",
 						"/usr/share/fonts/liberation/LiberationSerif-Regular.ttf",
 						"/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf",

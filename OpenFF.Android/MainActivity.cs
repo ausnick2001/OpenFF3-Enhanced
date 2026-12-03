@@ -1,0 +1,225 @@
+// The Android entry (steps 2-4 of claude/android-port-plan.md): finds the game's files, points the program's
+// "beside the exe" folder at a writable one, starts the game the way Program.Main does on the desktop, and shows
+// the error on screen if it cannot. A first attempt: expect crashes to read from `adb logcat -s OpenFF3 AndroidRuntime`
+// and from logs\ff3.log in the app folder (/sdcard/OpenFF3/app/logs).
+using System;
+using System.IO;
+using Android.App;
+using Android.Content;
+using Android.Content.PM;
+using Android.OS;
+using Android.Views;
+using Android.Widget;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.GamerServices;
+using AndroidLog = Android.Util.Log;
+
+namespace OpenFF.Client
+{
+	[Activity(Label = "OpenFF3 Enhanced", MainLauncher = true, Exported = true,
+		ConfigurationChanges = ConfigChanges.Orientation | ConfigChanges.ScreenSize | ConfigChanges.KeyboardHidden | ConfigChanges.Keyboard | ConfigChanges.ScreenLayout | ConfigChanges.UiMode,
+		ScreenOrientation = ScreenOrientation.SensorLandscape,
+		LaunchMode = LaunchMode.SingleTask,
+		Theme = "@android:style/Theme.Material.NoActionBar.Fullscreen")]
+	public class MainActivity : AndroidGameActivity
+	{
+		private const string Tag = "OpenFF3";
+
+		protected override void OnCreate(Bundle savedInstanceState)
+		{
+			base.OnCreate(savedInstanceState);
+			AppDomain.CurrentDomain.UnhandledException += delegate (object s, UnhandledExceptionEventArgs e)
+			{
+				AndroidLog.Error(Tag, "unhandled: " + e.ExceptionObject);
+				try { Log.Write(LogChannel.General, "unhandled: " + e.ExceptionObject); } catch (Exception) { }
+			};
+			try
+			{
+				Start();
+			}
+			catch (Exception e)
+			{
+				AndroidLog.Error(Tag, "start failed: " + e);
+				try { Log.Write(LogChannel.General, "start failed: " + e); } catch (Exception) { }
+				Say("OpenFF3 Enhanced\n\nIt did not start:\n\n" + e.GetType().Name + ": " + e.Message + "\n\n" + FirstLines(e.StackTrace, 8));
+			}
+		}
+
+		private void Start()
+		{
+			// Where the game's files are, in this order: the app's media folder (Android/media/<id>/FF3: no permission
+			// needed, and adb and a PC over USB may write there), then the app's files folder (Android/data/<id>/files/FF3).
+			string media = null;
+			try { Java.IO.File[] dirs = GetExternalMediaDirs(); if (dirs != null && dirs.Length > 0 && dirs[0] != null) media = dirs[0].AbsolutePath; }
+			catch (Exception e) { AndroidLog.Error(Tag, "media folder: " + e); }
+			string files = GetExternalFilesDir(null)?.AbsolutePath ?? FilesDir.AbsolutePath;
+			// Last, a copy that survives an uninstall: /sdcard/OpenFF3/FF3 (read in place, so "All files access" is needed, asked for below).
+			string kept = Path.Combine(Android.OS.Environment.ExternalStorageDirectory.AbsolutePath, "OpenFF3", "FF3");
+			string[] candidates = media != null ? new[] { Path.Combine(media, "FF3"), Path.Combine(files, "FF3"), kept } : new[] { Path.Combine(files, "FF3"), kept };
+			// The program keeps its logs, settings, saves, mods and Data beside the exe: here that is a folder it can write
+			// (and a PC can reach over USB). Set before anything asks AppContext.BaseDirectory.
+			// It lives in /sdcard/OpenFF3/app so a reinstall does not wipe the mods (the HD pack), logs and settings.
+			string app = Path.Combine(Android.OS.Environment.ExternalStorageDirectory.AbsolutePath, "OpenFF3", "app");
+			_userData = Path.Combine(app, "userdata");
+
+			// Saves and settings are copied to /sdcard/OpenFF3-backup when the game is left and copied back when they are gone
+			// (a reinstall that uninstalls first empties the media folder). Needs "All files access", asked for here.
+			if (!HaveAllFiles)
+			{
+				try { StartActivity(new Intent(Android.Provider.Settings.ActionManageAppAllFilesAccessPermission, Android.Net.Uri.Parse("package:" + PackageName))); }
+				catch (Exception e) { AndroidLog.Error(Tag, "all files access: " + e); }
+				Say("OpenFF3 Enhanced\n\nTo keep your saves safe across reinstalls, allow \"All files access\" for this app on the screen that just opened, then open the game again.");
+				return;
+			}
+			Directory.CreateDirectory(app);
+			AppContext.SetData("APP_CONTEXT_BASE_DIRECTORY", app + Path.DirectorySeparatorChar);
+			try { RestoreUserData(); } catch (Exception e) { AndroidLog.Error(Tag, "restoring saves: " + e); }
+
+			string gameFolder = null;
+			foreach (string c in candidates)
+			{
+				try { if (Directory.Exists(c) && OpenFF.Content.ContentChain.Looks(c)) { gameFolder = c; break; } }
+				catch (Exception e) { AndroidLog.Error(Tag, "looking in " + c + ": " + e); }
+			}
+			if (gameFolder == null)
+			{
+				Say("OpenFF3 Enhanced\n\nGame files not found.\n\nCopy the Final Fantasy III (Steam) game folder, the one that holds the \"files\" and \"sound\" folders, into:\n" + kept + "\n\n(that folder survives a reinstall; " + candidates[0] + " is also looked in)");
+				return;
+			}
+
+			ExtractAssets(app);
+
+			Options.Parse(new[] { "--content=" + gameFolder });
+			Log.Initialise();
+			Log.Write(LogChannel.General, "android: game files " + gameFolder + ", app folder " + app + ", " + Build.Manufacturer + " " + Build.Model + " (Android " + Build.VERSION.Release + ")");
+
+			string contentRoot = ContentLocator.FindContentRoot();
+			if (contentRoot == null) throw new InvalidOperationException("the game files in " + gameFolder + " were not accepted");
+			GameFiles.BaseDirectory = Directory.GetParent(contentRoot).FullName;
+			Directory.SetCurrentDirectory(GameFiles.BaseDirectory);
+
+			Game1 game = new Game1();
+			game.Content.RootDirectory = contentRoot;
+			GraphicsDeviceManager gdm = GlobalScope.m_Graphics.GetGraphicsDeviceManager();
+			gdm.GraphicsProfile = GraphicsProfile.HiDef;
+			gdm.IsFullScreen = true;
+			gdm.SupportedOrientations = DisplayOrientation.LandscapeLeft | DisplayOrientation.LandscapeRight;
+			DisplayMode screen = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
+			gdm.PreferredBackBufferWidth = Math.Max(screen.Width, screen.Height);
+			gdm.PreferredBackBufferHeight = Math.Min(screen.Width, screen.Height);
+			DisplaySettings.Load();
+			gdm.DeviceCreated += delegate
+			{
+				PresentationParameters pp = gdm.GraphicsDevice.PresentationParameters;
+				Log.Write(LogChannel.General, string.Format("device: {0}x{1} colour={2} depth={3} msaa={4}", pp.BackBufferWidth, pp.BackBufferHeight, pp.BackBufferFormat, pp.DepthStencilFormat, pp.MultiSampleCount));
+			};
+			game.Window.Title = GameProfile.Title;
+			game.InactiveSleepTime = TimeSpan.Zero;
+
+			// The desktop's components that make sense here; the updater, the texture offers, the mod list, the pause
+			// menu, the screenshot grabber and the debug overlay wait for later steps.
+			DesktopInput.Attach(game);
+			TextEntry.Attach(game);
+			ModListScreen.Attach(game);   // the title's entries (Play opening FMV, Mods)
+			PauseMenu.Attach(game);       // the client's menu: Esc, or the pad's Start held
+			QolIndicator.Attach(game);
+			Notices.Attach(game);
+			AbilitiesMenu.Attach(game);
+			AutoBattleHint.Attach(game);
+			DamagePopups.Attach(game);
+			TurnOrderBar.Attach(game);
+			ListLines.Attach(game);
+			ModDraw.Attach(game);
+			EngineInput.Attach(game);
+			Minimap.Attach(game);
+			// The HD textures, offered on the title when no mod carries them, and the pack's updates (the download is the same as the desktop's).
+			TexturesScreen.Attach(game);
+			HdTextures.CheckAtStart();
+			HdTextures.UpdateAtStart();
+			HitchLog.Attach(game);   // frame times in the log: any frame over 40 ms, and a summary every 10 s
+			Gamer.SignalLocalSignIn();
+			Log.Write(LogChannel.General, "content root: " + contentRoot);
+
+			SetContentView((View)game.Services.GetService(typeof(View)));
+			game.Run();
+		}
+
+		private string _userData;
+
+		private static bool HaveAllFiles { get { return Build.VERSION.SdkInt < BuildVersionCodes.R || Android.OS.Environment.IsExternalStorageManager; } }
+
+		private static string BackupFolder { get { return Path.Combine(Android.OS.Environment.ExternalStorageDirectory.AbsolutePath, "OpenFF3-backup", "userdata"); } }
+
+		private static bool HasFiles(string dir) { return Directory.Exists(dir) && Directory.GetFiles(dir, "*", SearchOption.AllDirectories).Length > 0; }
+
+		private static void CopyFolder(string from, string to)
+		{
+			foreach (string file in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
+			{
+				string target = Path.Combine(to, Path.GetRelativePath(from, file));
+				Directory.CreateDirectory(Path.GetDirectoryName(target));
+				File.Copy(file, target, true);
+			}
+		}
+
+		private void RestoreUserData()
+		{
+			if (!HasFiles(_userData) && HasFiles(BackupFolder)) { CopyFolder(BackupFolder, _userData); AndroidLog.Info(Tag, "saves restored from " + BackupFolder); }
+		}
+
+		private void BackUpUserData()
+		{
+			try { if (_userData != null && HaveAllFiles && HasFiles(_userData)) CopyFolder(_userData, BackupFolder); }
+			catch (Exception e) { AndroidLog.Error(Tag, "backing up saves: " + e); }
+		}
+
+		protected override void OnPause() { BackUpUserData(); base.OnPause(); }
+
+		/// <summary>Copies the program's own Data (menus, hud, ui, the Steam cell geometry...), the fonts and the pad pictures out of the APK into the app folder, once per install.</summary>
+		private void ExtractAssets(string app)
+		{
+			string marker = Path.Combine(app, ".assets-installed");
+			string stamp = PackageManager.GetPackageInfo(PackageName, 0).LastUpdateTime.ToString();
+			try { if (File.Exists(marker) && File.ReadAllText(marker) == stamp && Directory.Exists(Path.Combine(app, "Data")) && Directory.Exists(Path.Combine(app, "fonts"))) return; } catch (Exception) { }
+			foreach (string folder in new[] { "Data", "fonts", "pad-icons" })
+			{
+				try { CopyAsset(folder, Path.Combine(app, folder)); }
+				catch (Exception e) { Log.Write(LogChannel.General, "android: copying " + folder + ": " + e.Message); }
+			}
+			File.WriteAllText(marker, stamp);
+		}
+
+		private void CopyAsset(string assetPath, string target)
+		{
+			string[] children = Assets.List(assetPath);
+			if (children != null && children.Length > 0)
+			{
+				Directory.CreateDirectory(target);
+				foreach (string child in children) CopyAsset(assetPath + "/" + child, Path.Combine(target, child));
+				return;
+			}
+			using (Stream input = Assets.Open(assetPath))
+			using (FileStream output = File.Create(target)) input.CopyTo(output);
+		}
+
+		private void Say(string text)
+		{
+			TextView view = new TextView(this);
+			view.Text = text;
+			view.TextSize = 16;
+			view.Gravity = GravityFlags.Center;
+			view.SetTextColor(Android.Graphics.Color.White);
+			view.SetBackgroundColor(Android.Graphics.Color.Rgb(20, 28, 60));
+			view.SetPadding(48, 48, 48, 48);
+			SetContentView(view);
+		}
+
+		private static string FirstLines(string text, int count)
+		{
+			if (string.IsNullOrEmpty(text)) return "";
+			string[] lines = text.Split('\n');
+			return string.Join("\n", lines, 0, Math.Min(count, lines.Length));
+		}
+	}
+}

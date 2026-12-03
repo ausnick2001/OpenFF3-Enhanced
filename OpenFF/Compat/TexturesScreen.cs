@@ -60,7 +60,7 @@ namespace OpenFF.Client
 				case HdTextures.Stage.Confirm: return new[] { "Delete and reinstall (game will restart, save first!)", "Cancel" };
 				case HdTextures.Stage.Downloading: return new[] { "Cancel" };
 				case HdTextures.Stage.Failed: return new[] { "OK" };
-				case HdTextures.Stage.Done: return _restartTried && !_restarted ? new[] { "OK" } : Array.Empty<string>();
+				case HdTextures.Stage.Done: return _restartTried && !_restarted ? (Restart.CloseOnly ? new[] { "Yes", "No" } : new[] { "OK" }) : Array.Empty<string>();
 				default: return Array.Empty<string>();
 			}
 		}
@@ -106,7 +106,7 @@ namespace OpenFF.Client
 				// The pack is in place: the client starts itself again so the mod is taken in.
 				_restartTried = true;
 				DisplaySettings.Current.Save();
-				if (Restart.ToTitle("HD textures installed")) { _restarted = true; Game.Exit(); return; }
+				if (!Restart.CloseOnly && Restart.ToTitle("HD textures installed")) { _restarted = true; Game.Exit(); return; }
 			}
 			if (!Game.IsActive && !Drive.Active) return;
 
@@ -162,7 +162,15 @@ namespace OpenFF.Client
 					if (cancel || confirm) HdTextures.Dismiss();
 					break;
 				case HdTextures.Stage.Done:
-					if (_restartTried && !_restarted && (cancel || confirm)) HdTextures.Dismiss();
+					if (_restartTried && !_restarted)
+					{
+						if (Restart.CloseOnly)
+						{
+							if (confirm && _selected == 0) Restart.CloseApp("HD textures installed");
+							else if (cancel || confirm) HdTextures.Dismiss();
+						}
+						else if (cancel || confirm) HdTextures.Dismiss();
+					}
 					break;
 			}
 		}
@@ -246,7 +254,7 @@ namespace OpenFF.Client
 				}
 				else if (stage == HdTextures.Stage.Done)
 				{
-					string said = _restartTried && !_restarted ? "Close the game and start it again to use them." : "The game restarts in a moment...";
+					string said = _restartTried && !_restarted ? (Restart.CloseOnly ? "Game needs to close to enable HD textures, close now?" : "Close the game and start it again to use them.") : "The game restarts in a moment...";
 					foreach (string line in Wrap(graphics, new List<string> { said }, 8, panel.Width - 100)) { UiTheme.Left(graphics, line, panel.X + 50, y, 18, 8, UiTheme.Ink); y += 17; }
 				}
 				else

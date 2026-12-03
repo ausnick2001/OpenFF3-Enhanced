@@ -168,7 +168,9 @@ namespace OpenFF.Client
 					{
 						int cx = (int)Math.Floor(c.X * sx), cy = (int)Math.Floor(c.Y * sy);
 						Rectangle r = new Rectangle(cx, cy, (int)Math.Ceiling((c.X + c.W) * sx) - cx, (int)Math.Ceiling((c.Y + c.H) * sy) - cy);
-						GraphicsDevice.ScissorRectangle = Rectangle.Intersect(r, new Rectangle(0, 0, view.Width, view.Height));
+						r = Rectangle.Intersect(r, new Rectangle(0, 0, view.Width, view.Height));
+						r.X += view.X; r.Y += view.Y; // the scissor is in back-buffer pixels, the frame may start a way in
+						GraphicsDevice.ScissorRectangle = r;
 						clipping = _scissorOn ??= new RasterizerState { CullMode = CullMode.None, ScissorTestEnable = true };
 					}
 					continue;

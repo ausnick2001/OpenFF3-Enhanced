@@ -56,6 +56,7 @@ namespace OpenFF.Client
 		private readonly Dictionary<string, SampleMods.Status> _status = new Dictionary<string, SampleMods.Status>(StringComparer.OrdinalIgnoreCase);
 		// A mod updated while the list was up: the game restarts as it closes, whatever else changed.
 		private bool _updated;
+		private bool _confirmRestart;   // the list is asking whether to restart now (a changed set of mods needs it)
 		// The mod whose update waits for a second press (its changed files would be replaced), and the line saying so.
 		private string _confirmUpdate, _message;
 		private string _folder;
@@ -90,6 +91,7 @@ namespace OpenFF.Client
 			Instance._samples = SampleMods.Folder(AppContext.BaseDirectory);
 			Instance._updated = false;
 			Instance._confirmUpdate = null;
+			Instance._confirmRestart = false;
 			Instance._message = null;
 			Instance.ReadSamples();
 			Instance.Refresh();
@@ -169,10 +171,27 @@ namespace OpenFF.Client
 			_conflicts = ModsFolder.Conflicts(active).Count;
 		}
 
+		/// <summary>Whether leaving the list now needs the game to start again: the mods that would run differ from the ones running (or one was updated), and a restart can be done.</summary>
+		private bool NeedsRestart()
+		{
+			IEnumerable<string> running = GameArchive.ActiveMods.Select(m => m.Key);
+			IEnumerable<string> wanted = ModsFolder.Active(_mods).Select(m => m.Key);
+			return (_updated || !running.SequenceEqual(wanted, StringComparer.OrdinalIgnoreCase)) && Restart.Possible;
+		}
+
+		/// <summary>Back: a changed set of mods asks first whether to restart now (the list stays open to ask); otherwise it just closes.</summary>
 		private void Close()
 		{
 			if (!_open) return;
+			if (_confirmRestart) { _confirmRestart = false; Finish(false); return; }   // "Later"
+			if (_dirty && NeedsRestart()) { _confirmRestart = true; return; }
+			Finish(false);
+		}
+
+		private void Finish(bool restart)
+		{
 			_open = false;
+			_confirmRestart = false;
 			if (_dirty)
 			{
 				try
@@ -187,13 +206,17 @@ namespace OpenFF.Client
 				}
 				// What a mod brings is taken in as the client starts, so a different set of mods (or order)
 				// than this run's is applied by starting again, on the title (Restart).
-				IEnumerable<string> running = GameArchive.ActiveMods.Select(m => m.Key);
-				IEnumerable<string> wanted = ModsFolder.Active(_mods).Select(m => m.Key);
-				if ((_updated || !running.SequenceEqual(wanted, StringComparer.OrdinalIgnoreCase)) && Restart.ToTitle(_updated ? "a mod was updated" : "the mod list changed"))
+				if (restart && Restart.CloseOnly)
+				{
+					DisplaySettings.Current.Save();
+					Restart.CloseApp("the mod list changed");
+				}
+				else if (restart && Restart.ToTitle(_updated ? "a mod was updated" : "the mod list changed"))
 				{
 					DisplaySettings.Current.Save();
 					Game.Exit();
 				}
+				else if (!restart && NeedsRestart()) Log.Write(LogChannel.General, "mod list: closed, the changes apply at the next start");
 			}
 			else
 			{
@@ -224,6 +247,19 @@ namespace OpenFF.Client
 			}
 			bool padUp = (padEdge & 64) != 0, padDown = (padEdge & 128) != 0, padA = (padEdge & 1) != 0, padB = (padEdge & 2) != 0, padL = (padEdge & 512) != 0, padR = (padEdge & 256) != 0, padY = (padEdge & 0x800) != 0;
 			int was = _selected;
+
+			if (_confirmRestart)
+			{
+				// "Restart the game now?": A / Enter restarts, B / Esc leaves the changes for the next start.
+				if (Pressed(keys, Keys.Enter) || Pressed(keys, Keys.Space) || Pressed(keys, Keys.Z) || padA) { Finish(true); }
+				else if (Pressed(keys, Keys.Escape) || Pressed(keys, Keys.Back) || Pressed(keys, Keys.X) || padB) { Close(); }
+				else if (mouse.LeftButton == ButtonState.Pressed && _previousMouse.LeftButton == ButtonState.Released) Click(mouse.X, mouse.Y);
+				_previousKeys = keys;
+				_previousMouse = mouse;
+				_injectedBefore.Clear();
+				foreach (Keys k in DesktopInput.Injected) _injectedBefore.Add(k);
+				return;
+			}
 
 			if (Pressed(keys, Keys.Escape) || Pressed(keys, Keys.Back) || Pressed(keys, Keys.X) || padB)
 			{
@@ -318,9 +354,11 @@ namespace OpenFF.Client
 			int ty = (int)(py / (float)view.Height * Ui.H);
 			if (BackButton.Contains(tx, ty))
 			{
-				Close();
+				// While asking to restart the button is two: the left half restarts now, the right half is "Later".
+				if (_confirmRestart && tx < BackButton.Center.X) Finish(true); else Close();
 				return;
 			}
+			if (_confirmRestart) return;
 			for (int row = 0; row < RowsPerPage; row++)
 			{
 				int index = _scroll + row;
@@ -406,7 +444,9 @@ namespace OpenFF.Client
 			UiTheme.Box(_batch, back, UiTheme.Gold, new Color(14, 30, 78, 245), view, 8f);
 			UiTheme.Diamond(_batch, back.X, back.Center.Y, 10, UiTheme.GoldBright, view);
 			UiTheme.Diamond(_batch, back.Right, back.Center.Y, 10, UiTheme.GoldBright, view);
-			(Ui.PadButton, string)[] padHints = { (Ui.PadButton.A, "Toggle"), (Ui.PadButton.L, "Up"), (Ui.PadButton.R, "Down"), (Ui.PadButton.B, "Back") };
+			(Ui.PadButton, string)[] padHints = _confirmRestart
+				? new[] { (Ui.PadButton.A, Restart.CloseOnly ? "Close game" : "Restart now"), (Ui.PadButton.B, "Later") }
+				: new[] { (Ui.PadButton.A, "Toggle"), (Ui.PadButton.L, "Up"), (Ui.PadButton.R, "Down"), (Ui.PadButton.B, "Back") };
 			float[] padX = new float[padHints.Length];
 			if (pad)
 			{
@@ -464,7 +504,9 @@ namespace OpenFF.Client
 				}
 				else
 				{
-					(string Key, string What)[] keys = { ("Up/Down", "select"), ("Space", "toggle"), ("Shift+Up/Down", "move"), ("Esc", "back") };
+					(string Key, string What)[] keys = _confirmRestart
+						? new[] { ("Enter", Restart.CloseOnly ? "close game" : "restart now"), ("Esc", "later") }
+						: new[] { ("Up/Down", "select"), ("Space", "toggle"), ("Shift+Up/Down", "move"), ("Esc", "back") };
 					float total = 0;
 					foreach ((string k, string w) in keys) total += Ui.Width(graphics, k, footSize) + 6 + Ui.Width(graphics, w, footSize) + 22;
 					float x = footer.Center.X - (total - 22) / 2;
@@ -476,11 +518,16 @@ namespace OpenFF.Client
 						x += Ui.Width(graphics, w, footSize) + 22;
 					}
 				}
-				string note = _message ?? (Updatable(StatusOf(_selected < _mods.Count ? _mods[_selected] : null))
+				string note = _confirmRestart ? (Restart.CloseOnly ? "Close the game to apply the changes?" : "Restart the game to apply the changes?") : _message ?? (Updatable(StatusOf(_selected < _mods.Count ? _mods[_selected] : null))
 					? "The shipped " + StatusOf(_mods[_selected]).Sample + " sample is newer - U (Y on a pad) updates it."
-					: Restart.Possible ? "Closing the list restarts the game with your changes." : "Changes apply at the next start.");
+					: Restart.Possible ? (Restart.CloseOnly ? "Leaving the list asks to close the game." : "Closing the list restarts the game with your changes.") : "Changes apply at the next start.");
 				UiTheme.Centred(graphics, note, new Rectangle(footer.X, footer.Y + 23, footer.Width, 18), footSize - 1, UiTheme.Sub);
-				UiTheme.Centred(graphics, "Back", back, 11, UiTheme.Ink);
+				if (_confirmRestart)
+				{
+					UiTheme.Centred(graphics, Restart.CloseOnly ? "Close game" : "Restart now", new Rectangle(back.X, back.Y, back.Width / 2, back.Height), 9, UiTheme.GoldBright);
+					UiTheme.Centred(graphics, "Later", new Rectangle(back.Center.X, back.Y, back.Width / 2, back.Height), 9, UiTheme.Ink);
+				}
+				else UiTheme.Centred(graphics, "Back", back, 11, UiTheme.Ink);
 			}
 			finally { TrueTypeText.TitleFace = false; }
 			graphics.DrawStringEnd();

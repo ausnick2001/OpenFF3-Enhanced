@@ -61,6 +61,9 @@ namespace OpenFF.Client
 		private int _startX, _startZ;
 		private int _minX, _maxX, _minZ, _maxZ;
 		private bool _failed, _haveFixed, _dirty, _realloc, _lastFog;
+		private bool _needFull;   // the picture must be made from scratch (a new floor, the fog switched, memory read back); else it only grows
+		private readonly List<(int cx, int cz)> _pending = new List<(int, int)>();   // cells found beyond the picture's edge, shaded once it has grown
+		private const int GridMargin = 48;   // cells of room kept about the cells found (the picture grows in steps this big)
 		private int _seenX = int.MinValue, _seenZ;
 		private Dictionary<long, byte> _memory = new Dictionary<long, byte>();   // the cells shown, by what they were when last found: kept between visits
 		private readonly List<(int dx, int dz)> _near = new List<(int, int)>();
@@ -140,7 +143,7 @@ namespace OpenFF.Client
 				if (!Locate(out int px, out int py, out int pz)) return;
 				string stage = GlobalScope.stg.CStageMng.CurrentName ?? "";
 				if (stage != _stage) NewStage(stage, px, pz);
-				if (_myGen != _forgetGen) { _myGen = _forgetGen; _memory = Recall(_stage); _realloc = true; _dirty = true; }
+				if (_myGen != _forgetGen) { _myGen = _forgetGen; _memory = Recall(_stage); _realloc = true; _needFull = true; _dirty = true; }
 				_frame++;
 				SyncSee();
 				Explore(px, py, pz);
@@ -163,7 +166,7 @@ namespace OpenFF.Client
 			_startX = CellOf(px); _startZ = CellOf(pz);
 			_minX = _maxX = _startX; _minZ = _maxZ = _startZ;
 			_tex?.Dispose(); _tex = null; _pix = null; _grid = null;
-			_realloc = true; _dirty = true;
+			_realloc = true; _needFull = true; _pending.Clear(); _dirty = true;
 		}
 
 		/// <summary>Whether the field is free: a dungeon, with no talk, menu, event, battle or shop over it.</summary>
@@ -683,7 +686,7 @@ namespace OpenFF.Client
 			if (_memory.ContainsKey(key) && _memory[key] != c.State) _memory[key] = c.State;
 			if (cx < _minX) _minX = cx; if (cx > _maxX) _maxX = cx;
 			if (cz < _minZ) _minZ = cz; if (cz > _maxZ) _maxZ = cz;
-			if (_grid == null || cx - _ox < 4 || cz - _oz < 4 || cx - _ox >= _cw - 4 || cz - _oz >= _ch - 4) { _realloc = true; return; }
+			if (_grid == null || cx - _ox < 4 || cz - _oz < 4 || cx - _ox >= _cw - 4 || cz - _oz >= _ch - 4) { _realloc = true; if (_grid != null) _pending.Add((cx, cz)); return; }
 			for (int dz = -1; dz <= 1; dz++)
 				for (int dx = -1; dx <= 1; dx++)
 					SetShown(cx + dx, cz + dz);   // its neighbours too: whether they are floor to stand in depends on it
@@ -756,8 +759,8 @@ namespace OpenFF.Client
 
 		private void Rebuild()
 		{
-			if (Qol.MinimapFog != _lastFog) { _lastFog = Qol.MinimapFog; _realloc = true; }
-			if (_tex != null && _tex.IsDisposed) _realloc = true;
+			if (Qol.MinimapFog != _lastFog) { _lastFog = Qol.MinimapFog; _realloc = true; _needFull = true; }
+			if (_tex != null && _tex.IsDisposed) { _realloc = true; _needFull = true; }
 			if (_realloc)
 			{
 				// The grid covers every cell found and a margin, with room to grow so it is not made again at every step.
@@ -767,18 +770,42 @@ namespace OpenFF.Client
 					if (mx < _minX) _minX = mx; if (mx > _maxX) _maxX = mx;
 					if (mz < _minZ) _minZ = mz; if (mz > _maxZ) _maxZ = mz;
 				}
-				_ox = _minX - 24; _oz = _minZ - 24;
-				_cw = _maxX - _minX + 1 + 48; _ch = _maxZ - _minZ + 1 + 48;
+				int oldOx = _ox, oldOz = _oz, oldCw = _cw, oldCh = _ch, oldW = _w;
+				byte[] oldGrid = _grid; Color[] oldPix = _pix;
+				_ox = _minX - GridMargin; _oz = _minZ - GridMargin;
+				_cw = _maxX - _minX + 1 + 2 * GridMargin; _ch = _maxZ - _minZ + 1 + 2 * GridMargin;
+				int offX = oldOx - _ox, offZ = oldOz - _oz;
+				// Growing: the picture so far is carried over (a row at a time) and only the cells beyond its edge are shaded; shading all
+				// of it again, a million texels on a big floor, was a visible stall each time the map grew.
+				bool grow = !_needFull && oldGrid != null && oldPix != null && _tex != null && offX >= 0 && offZ >= 0 && _cw >= oldCw + offX && _ch >= oldCh + offZ;
 				_grid = new byte[_cw * _ch];
-				foreach (long key in _cells.Keys) GridCell(key);
-				foreach (long key in _memory.Keys) GridCell(key);
 				_w = _cw * S; _h = _ch * S;
 				_pix = new Color[_w * _h];
+				if (grow)
+				{
+					for (int gz = 0; gz < oldCh; gz++) Array.Copy(oldGrid, gz * oldCw, _grid, (gz + offZ) * _cw + offX, oldCw);
+					for (int y = 0; y < oldCh * S; y++) Array.Copy(oldPix, y * oldW, _pix, (y + offZ * S) * _w + offX * S, oldW);
+					_tex.Dispose();
+					_tex = new Texture2D(GraphicsDevice, _w, _h);
+					_tex.SetData(_pix);
+					_dx1 = -1;
+					foreach ((int pcx, int pcz) in _pending)
+						for (int dz = -1; dz <= 1; dz++)
+							for (int dx = -1; dx <= 1; dx++)
+								SetShown(pcx + dx, pcz + dz);
+					_pending.Clear();
+					_realloc = false; _lastSet = _frame; _exitsDirty = true;
+					return;
+				}
+				_pending.Clear();
+				foreach (long key in _cells.Keys) GridCell(key);
+				foreach (long key in _memory.Keys) GridCell(key);
 				_dx1 = -1;
 				ShadeRegion(0, 0, _w - 1, _h - 1);
 				_tex?.Dispose();
 				_tex = new Texture2D(GraphicsDevice, _w, _h);
 				_tex.SetData(_pix);
+				_needFull = false;
 				_realloc = false; _dx1 = -1; _lastSet = _frame; _exitsDirty = true;
 				return;
 			}
@@ -1156,7 +1183,8 @@ namespace OpenFF.Client
 			Vector2 party = new Vector2((px / (float)CellFx - _ox) * S, (pz / (float)CellFx - _oz) * S);   // the party's place in the picture, in its texels
 
 			Rectangle oldScissor = GraphicsDevice.ScissorRectangle;
-			GraphicsDevice.ScissorRectangle = box;
+			// The scissor is in the back buffer's pixels, the box in the frame's: on a window wider than 16:9 the frame starts a way in.
+			GraphicsDevice.ScissorRectangle = new Rectangle(box.X + view.X, box.Y + view.Y, box.Width, box.Height);
 			_batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, null, Scissor);
 			_batch.Draw(_pixel, box, solid ? new Color(8, 12, 24, 255) : new Color(0, 0, 0, 80));
 			// One picture of the floor, drawn once (so, no seams), turned about the party.

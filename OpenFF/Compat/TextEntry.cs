@@ -60,7 +60,9 @@ namespace OpenFF.Client
 		{
 			Instance = new TextEntry(game);
 			game.Components.Add(Instance);
-			game.Window.TextInput += Instance.OnTextInput;
+#if !ANDROID
+			game.Window.TextInput += Instance.OnTextInput;   // MonoGame's Android window has no TextInput event: the on-screen letter grid is what types there
+#endif
 		}
 
 		/// <summary>Opens the prompt. <paramref name="onComplete"/> gets null if cancelled.</summary>

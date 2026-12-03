@@ -37,6 +37,7 @@ namespace OpenFF.Client
 {
 	internal static class TextureOverrides
 	{
+		private static double _decodeMs; private static long _decodeBytes; private static int _decodeCount;   // what the PNGs cost so far (logged with each)
 		private static readonly Dictionary<string, string> _files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 		private static readonly Dictionary<string, (int W, int H, byte[] Rgba)> _decoded = new Dictionary<string, (int, int, byte[])>(StringComparer.OrdinalIgnoreCase);
 		// the pinned ones: texture name -> (the package part of the file's name, the file's key)
@@ -166,9 +167,12 @@ namespace OpenFF.Client
 			if (key == null) return false;
 			if (!_decoded.TryGetValue(key, out (int W, int H, byte[] Rgba) got))
 			{
+				long began = System.Diagnostics.Stopwatch.GetTimestamp();
 				got = Decode(_files[key]);
 				_decoded[key] = got;
-				if (got.Rgba != null) Log.Write(LogChannel.File, "textures: " + texture + (package != null ? " of " + package : "") + " drawn from " + Path.GetFileName(_files[key]) + " (" + got.W + "x" + got.H + ")");
+				double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - began) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+				_decodeMs += ms; _decodeBytes += got.Rgba?.Length ?? 0; _decodeCount++;
+				if (got.Rgba != null) Log.Write(LogChannel.File, "textures: " + texture + (package != null ? " of " + package : "") + " drawn from " + Path.GetFileName(_files[key]) + " (" + got.W + "x" + got.H + ") decoded in " + ms.ToString("F0") + " ms; " + _decodeCount + " so far, " + _decodeMs.ToString("F0") + " ms and " + (_decodeBytes >> 20) + " MB of pixels in all, process memory " + (GC.GetTotalMemory(false) >> 20) + " MB managed");
 			}
 			if (got.Rgba == null) return false;
 			width = got.W; height = got.H; rgba = got.Rgba;

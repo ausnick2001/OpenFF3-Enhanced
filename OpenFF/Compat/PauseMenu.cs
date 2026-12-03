@@ -152,16 +152,34 @@ namespace OpenFF.Client
 		{
 			try
 			{
+#if ANDROID
+				// No shell to start a process: ask Android to show the page in the browser.
+				Android.Content.Intent view = new Android.Content.Intent(Android.Content.Intent.ActionView, Android.Net.Uri.Parse(IssuesUrl));
+				view.AddFlags(Android.Content.ActivityFlags.NewTask);
+				Android.App.Application.Context.StartActivity(view);
+#else
 				System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(IssuesUrl) { UseShellExecute = true });
+#endif
 				Log.Write(LogChannel.General, "menu: opened " + IssuesUrl);
 			}
-			catch (Exception ex) { Log.Write(LogChannel.General, "menu: could not open " + IssuesUrl + " - " + ex.Message); }
+			catch (Exception ex)
+			{
+				Log.Write(LogChannel.General, "menu: could not open " + IssuesUrl + " - " + ex.Message);
+#if ANDROID
+				// No browser on this device: show the address instead.
+				try { Notices.Post("Report a bug or request a feature at github.com/ausnick2001/OpenFF3-Enhanced/issues"); } catch (Exception) { }
+#endif
+			}
 		}
 
 		private string _leave = "exit";   // what the confirmation page is for: exit | reset
 
 		/// <summary>Reset only where the game can go back to the title: out in the world (the game's own way), or in a battle (the client starts again on the title), not on the title itself.</summary>
+#if ANDROID
+		private static bool CanLeaveToTitle => Restart.Possible && EngineApi.InWorld && !TitleEntries.Showing;   // from a battle it takes a restart, which Android cannot do
+#else
 		private static bool CanLeaveToTitle => Restart.Possible && ((EngineApi.InWorld && !TitleEntries.Showing) || InBattleNow);
+#endif
 
 		private static bool InBattleNow
 		{
@@ -430,7 +448,12 @@ namespace OpenFF.Client
 					if (confirm)
 					{
 						if (_selected == 0 && _leave != "exit") LeaveToTitle();
-						else if (_selected == 0) { DisplaySettings.Current.Save(); Log.Write(LogChannel.General, "menu: exit game"); Game.Exit(); }
+						else if (_selected == 0) { DisplaySettings.Current.Save(); Log.Write(LogChannel.General, "menu: exit game"); Game.Exit();
+#if ANDROID
+							// MonoGame's Exit only sends the app to the background here: end the process so the next start is a fresh one.
+							Android.OS.Process.KillProcess(Android.OS.Process.MyPid());
+#endif
+						}
 						else { _page = Page.Main; _selected = MainRow(_leave); }
 					}
 					break;

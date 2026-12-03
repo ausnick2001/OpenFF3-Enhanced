@@ -41,6 +41,11 @@ namespace OpenFF.Client
 				Log.Write(LogChannel.General, "restart: not under --drive or --trace (" + reason + "); applies at the next start");
 				return false;
 			}
+#if ANDROID
+			// Android cannot start the app again from inside it: the caller falls back to "close the game and open it again".
+			Log.Write(LogChannel.General, "restart: not on Android (" + reason + "); close the app and open it again");
+			return false;
+#else
 			try
 			{
 				string executable = Environment.ProcessPath;
@@ -75,6 +80,23 @@ namespace OpenFF.Client
 				Log.Write(LogChannel.General, "restart: could not start a new process (" + ex.Message + "); applies at the next start");
 				return false;
 			}
+#endif
+		}
+
+		/// <summary>Whether the app can only be closed, not started again by itself (Android): what asks for a restart asks to close the game instead.</summary>
+#if ANDROID
+		public const bool CloseOnly = true;
+#else
+		public const bool CloseOnly = false;
+#endif
+
+		/// <summary>Ends the app (Android): the settings are saved by the caller; the process goes, so the next start reads everything afresh.</summary>
+		public static void CloseApp(string reason)
+		{
+			Log.Write(LogChannel.General, "closing the app: " + reason);
+#if ANDROID
+			Android.OS.Process.KillProcess(Android.OS.Process.MyPid());
+#endif
 		}
 
 		/// <summary>This run's command line less the one-shot options, and --start=title: a new process's, on the title (the updater's restart).</summary>

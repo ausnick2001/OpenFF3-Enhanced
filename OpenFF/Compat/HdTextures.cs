@@ -40,7 +40,12 @@ namespace OpenFF.Client
 	internal static class HdTextures
 	{
 		/// <summary>Where pack.json is: the fork's release tagged "hd-textures". The fork: ausnick2001/OpenFF3-Enhanced.</summary>
+#if ANDROID
+		// Android's own pack: the same textures with the largest ones (2048 and up) halved (Tools/make-android-textures.py), release tag "hd-textures-android".
+		public const string PackUrl = "https://github.com/ausnick2001/OpenFF3-Enhanced/releases/download/hd-textures-android/pack.json";
+#else
 		public const string PackUrl = "https://github.com/ausnick2001/OpenFF3-Enhanced/releases/download/hd-textures/pack.json";
+#endif
 
 		public const string DefaultFolder = "FF3 HD Textures";
 

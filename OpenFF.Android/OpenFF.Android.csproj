@@ -1,0 +1,79 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The Android head project (Step 1 of claude/android-port-plan.md). It is not in OpenFF.sln: it compiles the
+       client's own sources, linked from ..\OpenFF (as the Crystal editor links ..\Shared), so the two cannot drift.
+       Program.cs stays out (its Main is the desktop entry; MainActivity is the Android one). Build it on its own:
+         dotnet build OpenFF.Android\OpenFF.Android.csproj -c Debug -t:Run     (a device on adb, e.g. the Thor) -->
+  <PropertyGroup>
+    <TargetFramework>net8.0-android</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <SupportedOSPlatformVersion>24</SupportedOSPlatformVersion>
+    <RootNamespace>OpenFF.AndroidHead</RootNamespace>
+    <AssemblyName>OpenFF3Enhanced.Android</AssemblyName>
+    <ApplicationId>com.openff.ff3enhanced</ApplicationId>
+    <ApplicationTitle>OpenFF3 Enhanced</ApplicationTitle>
+    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>1.0.3</ApplicationDisplayVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EmbedAssembliesIntoApk>true</EmbedAssembliesIntoApk>
+    <Platforms>AnyCPU</Platforms>
+    <!-- Same quiet list as OpenFF.csproj, plus the platform-compatibility warnings the Windows-only code raises
+         until Step 2 puts guards round it. -->
+    <NoWarn>$(NoWarn);CS0108;CS0114;CS0162;CS0164;CS0168;CS0169;CS0219;CS0414;CS0472;CS0649;CS0652;CS1717;CS0078;CS0728;SYSLIB0011;CA1416</NoWarn>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <!-- The opening movie is decoded in C# (Media/Vp8Decoder.cs) and the game's frame replay is heavy too: precompile
+         the assemblies to native code instead of the JIT's slow first run. A bigger APK and a longer build. -->
+    <AotAssemblies>true</AotAssemblies>
+    <EnableLLVM>false</EnableLLVM>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- A bigger young-generation heap for the garbage collector: fewer, rarer collections (the area-load freezes). -->
+    <AndroidEnvironment Include="environment.txt" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OpenFF.Engine\OpenFF.Engine.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="FontStashSharp.MonoGame" Version="1.5.8" />
+    <PackageReference Include="MonoGame.Framework.Android" Version="3.8.5.1" />
+    <PackageReference Include="NVorbis" Version="0.10.5" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The client's sources, linked. -->
+    <Compile Include="..\OpenFF\**\*.cs" Exclude="..\OpenFF\bin\**;..\OpenFF\obj\**;..\OpenFF\Program.cs;..\OpenFF\Properties\**" LinkBase="OpenFF" />
+    <!-- Shared source, as OpenFF.csproj links it. -->
+    <Compile Include="..\Shared\ArchiveFormat.cs" Link="Shared\ArchiveFormat.cs" />
+    <Compile Include="..\Shared\Content\*.cs" LinkBase="Shared\Content" />
+    <Compile Include="..\Shared\Script\*.cs" LinkBase="Shared\Script" />
+    <Compile Include="..\Shared\Script\Ffs\*.cs" LinkBase="Shared\Script\Ffs" />
+    <Compile Include="..\Shared\Text\*.cs" LinkBase="Shared\Text" />
+    <Compile Include="..\Shared\Data\*.cs" LinkBase="Shared\Data" />
+    <Compile Include="..\Shared\Graphics\*.cs" LinkBase="Shared\Graphics" />
+    <Compile Include="..\Shared\Effects\*.cs" LinkBase="Shared\Effects" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The client's own Data folder (menus, hud, ui, the Steam cell geometry): packed in the APK, copied out at the first start. -->
+    <AndroidAsset Include="..\OpenFF\Data\**" Link="Assets\Data\%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- The text fonts and the pad button pictures that the desktop build ships beside the exe. -->
+    <AndroidAsset Include="..\fonts\**" Link="Assets\fonts\%(RecursiveDir)%(Filename)%(Extension)" />
+    <AndroidAsset Include="..\pad-icons\**" Link="Assets\pad-icons\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The two string tables, under the fixed names the accessors in Resources/ read them by. -->
+    <EmbeddedResource Include="..\OpenFF\Resources\Strings.resx" LogicalName="OpenFF.Resources.Strings.resources" Link="OpenFF\Resources\Strings.resx" />
+    <EmbeddedResource Include="..\OpenFF\Resources\Language.resx" LogicalName="OpenFF.Resources.Language.resources" Link="OpenFF\Resources\Language.resx" />
+  </ItemGroup>
+
+</Project>

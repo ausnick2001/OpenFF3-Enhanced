@@ -47,3 +47,13 @@ The effects' own pictures (the particles and models of `e###.efp`) are PNGs in `
 - model pictures: `fxm.<name>_<W>x<H>.png`.
 
 `Tools/make-effect-textures.py` writes these names from a folder of upscales named `<name>_<W>x<H>.png` (`_v1`/`_v2` for same-name variants, `__model` for a model picture whose name a particle picture also has); it reads the game's `.efp` packs for the variants' CRCs. The log says "textures: fx.<name>... drawn from ..." for each picture used and "effect picture fx.<name>... is the game's own" once for one without a PNG. Not named yet: the two model variants each of `ice_64x64` and `rock_64x64`.
+
+## The Android pack
+
+Android gets its own, smaller pack: the same textures with the biggest ones (the 2048 and 3072 map and tile sheets) halved, so they decode about four times faster and take a quarter of the memory. About 0.8 GB to download, 1.4 GB installed.
+
+1. `python Tools/make-android-textures.py --mod "mods/FF3 HD Textures" --out "dist/android-pack/FF3 HD Textures"` (resumable; `--budget <seconds>` stops politely, run it again to go on).
+2. `python Tools/make-texture-pack.py --mod "dist/android-pack/FF3 HD Textures" --out dist/textures-android` (no `--portraits`: the copy already holds them).
+3. Make a **pre-release** with the tag `hd-textures-android` (never the "latest"), attach `pack.json` and `hd-textures-1.zip` from `dist/textures-android`.
+
+The Android build reads `.../releases/download/hd-textures-android/pack.json` (`HdTextures.PackUrl`, under `#if ANDROID`). There is no Android `pack-update.json` yet: a fix to the desktop pack's files has to be made to the Android copy too (halve them, then `make-texture-update.py`).
