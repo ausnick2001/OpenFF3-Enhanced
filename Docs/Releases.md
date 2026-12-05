@@ -3,6 +3,15 @@
 Unzip anywhere and run `OpenFF3 Enhanced.exe` to play. The Crystal editor is a separate download (the "Crystal editing tools" release), only for those who wish to edit the game or make mods. It needs the Steam or GOG copies of the games on the machine (Final Fantasy III the 3D remake); none of this data is in the zip or in this
 repository. Windows 10/11, x64; the .NET runtime is inside, nothing to install. The game keeps its saves and settings in a `userdata` folder beside `OpenFF3 Enhanced.exe`.
 
+## 1.0.4 - OpenFF3 Enhanced (2026-12-04)
+
+**Fixed**
+- **Crash when leaving the airship, and vehicles in the wrong place, after importing a Steam save.** A late-game Steam save copied in as `SAVE.BIN` could come out with its vehicles scattered (the Invincible hundreds of thousands of units off the map, the ship and the Nautilus missing, a "!" over the hero wherever they walked), and leaving the Invincible then closed the game. The importer now copies the vehicles exactly. **If this happened to you:** close the game, delete `save.bin` in `userdata\saves`, copy `save.steam-backup.bin` to `SAVE.BIN` in the same folder and start the game again (progress made since the first import is not carried over). (Issue #18.)
+- A vehicle saved off the map can no longer close the game when you leave the ship: the hero is put back where they stood before, or in the middle of the map.
+
+**Changed**
+- The download now includes an empty `userdata\saves` folder, so you can copy your saves in (including a Steam `SAVE.BIN`) before you ever start the game.
+
 ## 1.0.3 - OpenFF3 Enhanced (2026-12-01)
 
 **Added**

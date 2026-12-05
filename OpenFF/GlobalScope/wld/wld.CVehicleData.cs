@@ -98,6 +98,10 @@ internal static partial class GlobalScope
 									}
 									m_PreRidingVehicleNo = (pl.PLAYER_VEHICLE_TYPE)reader.readInt32();
 									m_EnterpOnAir = reader.readByte() != 0;
+									// PORT: diagnostic (issue #18): what the save holds for each vehicle.
+									for (int i = 0; i < 8; i++)
+										OpenFF.Client.Log.Write(OpenFF.Client.LogChannel.File, "vehicles: " + (pl.PLAYER_VEHICLE_TYPE)i + " field " + m_HoldData[i].m_FieldNo + " canBoard " + m_HoldData[i].m_CanBoard + " at " + (m_HoldData[i].m_Position.x / 4096f).ToString("0.0") + ", " + (m_HoldData[i].m_Position.y / 4096f).ToString("0.0") + ", " + (m_HoldData[i].m_Position.z / 4096f).ToString("0.0"));
+									OpenFF.Client.Log.Write(OpenFF.Client.LogChannel.File, "vehicles: riding " + m_PreRidingVehicleNo + ", on air " + m_EnterpOnAir);
 								}
 
 								public void store(ArrayWriter writer)

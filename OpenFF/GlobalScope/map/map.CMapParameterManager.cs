@@ -164,7 +164,8 @@ internal static partial class GlobalScope
 										m_CurrentAddr = m_FileAddr;
 										uint num = 0u;
 										m_CurrentAddr = pack.ChainPointer(index: (uint)((pFileName != null) ? stageMng.getChipNo(pFileName) : stageMng.getChipNo()), addr: (byte[])m_CurrentAddr);
-										if (!OpenFF.Client.GameProfile.Ff3MapParameters)
+										if (m_CurrentAddr == null) OpenFF.Client.Log.Write(OpenFF.Client.LogChannel.General, "map: no parameter block for chip " + ((pFileName != null) ? stageMng.getChipNo(pFileName) : stageMng.getChipNo()) + " of " + (pFileName ?? stageMng.getChipName()) + " - using the defaults");
+										if (!OpenFF.Client.GameProfile.Ff3MapParameters || m_CurrentAddr == null)   // PORT: a world chip with no parameter block (the airship put down on a spot the table lacks) gets the defaults instead of crashing
 										{
 											// PORT: FF4's chains (encounters, landforms, parties, environment)
 											// are not FF3's; until they are read, the map has no jumps, no

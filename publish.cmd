@@ -8,7 +8,7 @@ rem
 rem The version is the <Version> in OpenFF\OpenFF.csproj, Crystal.Editor\Crystal.Editor.csproj
 rem and OpenFF.Engine\OpenFF.Engine.csproj; keep the three the same and this line with them.
 setlocal
-set VERSION=1.0.3
+set VERSION=1.0.4
 cd /d "%~dp0"
 if exist dist\OpenFF3-Enhanced rmdir /s /q dist\OpenFF3-Enhanced
 dotnet publish OpenFF\OpenFF.csproj -c Release -r win-x64 --self-contained true -o dist\OpenFF3-Enhanced -nologo -v q || goto fail
@@ -23,6 +23,8 @@ rem Nothing a player does not need in the root: no crash-dump tool, no debug sym
 if exist dist\OpenFF3-Enhanced\createdump.exe del dist\OpenFF3-Enhanced\createdump.exe
 del /q dist\OpenFF3-Enhanced\*.pdb dist\OpenFF3-Enhanced\*.xml 2>nul
 if not exist dist\OpenFF3-Enhanced\mods mkdir dist\OpenFF3-Enhanced\mods
+rem userdata\saves ships (empty) so someone can copy their saves in before the first run; the game fills the rest of userdata itself.
+if not exist dist\OpenFF3-Enhanced\userdata\saves mkdir dist\OpenFF3-Enhanced\userdata\saves
 copy /y README.md dist\OpenFF3-Enhanced\README.md >nul
 copy /y Docs\Releases.md dist\OpenFF3-Enhanced\Releases.md >nul
 rem RecompLauncher reads this from the top of the zip: one-click setup and settings for people who use it.

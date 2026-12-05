@@ -19,6 +19,13 @@ internal static partial class GlobalScope
 	{
 		public class MapJump
 		{
+			/// <summary>PORT: whether a world position is anywhere near a map (the world maps are a thousand units or so across).</summary>
+			private static bool OnTheWorld(VecFx32 v)
+			{
+				const int Limit = 4096 * 3000;
+				return v.x > -Limit && v.x < Limit && v.z > -Limit && v.z < Limit;
+			}
+
 			public void setupMapJumpPosition(CBaseSystem sys)
 			{
 				VecFx32 vecFx = new VecFx32(0, 0, 0);
@@ -68,6 +75,15 @@ internal static partial class GlobalScope
 						SHoldVehicleData holdData = CWorldOutSideData.getInstance().VehicleData().getHoldData(7);
 						vecFx.x = holdData.m_Position.x;
 						vecFx.z = holdData.m_Position.z;
+						// PORT (issue #18): a save can hold the Invincible nowhere near the map (a position hundreds of thousands of units out); leaving
+						// the ship there put the hero off the world and the game closed. Then the hero goes back to where they stood before, or the map's middle.
+						if (!OnTheWorld(vecFx))
+						{
+							VecFx32 before = CWorldOutSideData.getInstance().PlayerData().getHoldData(0).m_Position;
+							OpenFF.Client.Log.Write(OpenFF.Client.LogChannel.General, "map: the Invincible is saved off the map at " + (vecFx.x / 4096f).ToString("0.0") + ", " + (vecFx.z / 4096f).ToString("0.0") + "; the hero is put " + (OnTheWorld(before) ? "where they stood before" : "in the middle"));
+							vecFx.x = OnTheWorld(before) ? before.x : 0;
+							vecFx.z = OnTheWorld(before) ? before.z : 0;
+						}
 					}
 					else if (CWorldOutSideData.getInstance().MapData().getBackupPosJump())
 					{
