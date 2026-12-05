@@ -35,6 +35,7 @@ namespace OpenFF.Client
 				{
 					if (_wasBattle) { _wasBattle = false; _stale = GlobalScope.btl.BattleSetupPlayer.Current; }
 					_last = "";
+					SecondScreenTouch.Seen(-1, -1, false);
 					bool toBattle = false;
 					try { toBattle = (GlobalScope.GAMEPART)GlobalScope.sys.FF3PartSys.getNextPart() == GlobalScope.GAMEPART.GAMEPART_BATTLE; } catch (Exception) { }
 					DualScreenSpike.ShowBlackout(toBattle || (_encounterAt > 0 && Environment.TickCount64 - _encounterAt < 9000));
@@ -105,6 +106,19 @@ namespace OpenFF.Client
 				DualScreenSpike.ShowBlackout(false);
 				OpenFF.Client.BattleMirror.ListTop = screen != null && screen.Kind == 3 ? 0.30f : screen != null && screen.Kind == 4 ? 0.40f : 0.62f;
 				OpenFF.Client.BattleMirror.ListOpen = screen != null && screen.Kind >= 1 && screen.Kind != 5;   // the target screen has no list over the field: the heroes' hands stand there
+				{
+					// For the taps on the second screen: the menu open and where the game's cursor is in it.
+					int cur = -1; bool allNow = false;
+					if (screen != null && screen.Kind == 0) cur = screen.Selected;
+					else if (screen != null && screen.Kind == 5 && screen.TargetPicked != null)
+					{
+						allNow = screen.TargetAll;
+						int picked = -1, count = 0;
+						for (int i = 0; i < screen.TargetPicked.Length; i++) if (screen.TargetPicked[i]) { picked = i; count++; }
+						cur = !allNow && count == 1 ? picked : -1;
+					}
+					SecondScreenTouch.Seen(screen == null ? -1 : screen.Kind, cur, allNow);
+				}
 				string key = screen == null ? "" : screen.Key;
 				DualScreenSpike.ShowBattleScreen(screen, key != _last);
 				_last = key;
@@ -413,6 +427,8 @@ namespace OpenFF.Client
 				int index = (i == rows - 1 && !SteamLayout.Active) ? 6 : i + start;
 				if (index == command.nowCommand()) s.Selected = i;
 			}
+			s.MoreAbove = start > 0;
+			s.MoreBelow = start == 0 && GlobalScope.pl.COMMAND_MAX > rows;
 			List<DualScreenSpike.PartyCard> cards = new List<DualScreenSpike.PartyCard>();
 			for (byte i = 0; i < 4; i++)
 			{
@@ -425,7 +441,7 @@ namespace OpenFF.Client
 			try { s.Help = GlobalScope.btl.Battle2DManager.instance().helpWindow().currentText(); } catch (Exception) { }
 			try { if (AutoBattle.HintShown) s.AutoKey = AutoBattleHint.TextLabel(); } catch (Exception) { }
 			StringBuilder key = new StringBuilder();
-			key.Append(s.Help).Append('|').Append(s.Selected).Append('|').Append(s.Acting).Append('|').Append(s.AutoKey).Append('|');
+			key.Append(s.Help).Append('|').Append(s.MoreAbove).Append(s.MoreBelow).Append('|').Append(s.Selected).Append('|').Append(s.Acting).Append('|').Append(s.AutoKey).Append('|');
 			for (int i = 0; i < rows; i++) key.Append(s.Rows[i]).Append(s.Dim[i] ? '-' : '+').Append(',');
 			foreach (DualScreenSpike.PartyCard c in s.Party)
 			{

@@ -267,6 +267,17 @@ namespace OpenFF.Client
 			Log.Write(LogChannel.General, "menu: opened (Esc / Start held)");
 		}
 
+		/// <summary>Open on the "Reset?" question (the second screen's Load button): Yes goes back to the title, where Continue and Load are; the hand starts on No.</summary>
+		public static void OpenReset()
+		{
+			if (Instance == null || IsOpen || !CanLeaveToTitle) return;
+			Open();
+			if (!IsOpen) return;
+			Instance._leave = "reset";
+			Instance._page = Page.Quit;
+			Instance._selected = 1;
+		}
+
 		private void Close()
 		{
 			if (_page == Page.Closed) return;

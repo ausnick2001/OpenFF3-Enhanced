@@ -190,6 +190,24 @@ namespace OpenFF.Client
 			_encountersWas = encounters;
 		}
 
+		/// <summary>One tap on the second screen's Speed button: the next speed (the F8 key's, forward).</summary>
+		public static void CycleSpeed()
+		{
+			S.Speed = (int)Next(Array.ConvertAll(Speeds, x => (double)x), Speed, 1);
+			Toast("Speed " + Times(S.Speed));
+			Changed("speed x" + S.Speed);
+		}
+
+		/// <summary>One tap on the second screen's Encounters button: the next of none, x0.5, x1, x2, x4.</summary>
+		public static void CycleEncounters()
+		{
+			S.EncounterRate = Next(SecondScreenButtons.Rates, EncounterRate, 1);
+			S.Encounters = true;
+			if (S.EncounterRate > 0) _restoreRate = S.EncounterRate;
+			Toast(S.EncounterRate > 0 ? "Encounters " + Times(S.EncounterRate) : "No encounters");
+			Changed("encounter rate " + Times(S.EncounterRate));
+		}
+
 		private static bool PadHeld(string button)
 		{
 			if (string.IsNullOrWhiteSpace(button) || button == "none") return false;

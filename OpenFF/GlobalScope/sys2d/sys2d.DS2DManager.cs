@@ -283,6 +283,7 @@ internal static partial class GlobalScope
 				NNS_G3dSetRenderColor(renderer, (int)(color & 0xFF), (int)((color >> 8) & 0xFF), (int)((color >> 16) & 0xFF), sp.GetAlpha() * 255 / 31);
 				// PORT: the sprite's cell is its own draw (FrameCapture): sprites of one atlas - a number's
 				// digits, a menu's icons - stay paired with themselves when one is added in front of them.
+				OpenFF.Client.FrameCapture.Hand = sp is Sprite3d handSprite && handSprite.IsHand;
 				using (OpenFF.Client.FrameCapture.Own(sp, sp.m_iRegistration))
 				{
 					if (sp.GetCellAnimation() == null)
@@ -294,6 +295,7 @@ internal static partial class GlobalScope
 						NNS_G2dDrawCellAnimation(sp.GetCellAnimation());
 					}
 				}
+				OpenFF.Client.FrameCapture.Hand = false;
 				NNS_G2dPopMtx();
 				NNS_G2dEndRendering();
 				return true;

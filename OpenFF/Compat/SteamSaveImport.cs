@@ -14,7 +14,7 @@ namespace OpenFF.Client
 	{
 		private const int SteamStride = 15168, OurStride = 13856, OurData = 13842, OurQuickData = 13846, Composit = 13254;
 		private const int HeroSteam = 760, HeroOurs = 1296;
-		private const int SteamVehicles = 9152, OurVehicles = 10381;   // where the vehicle records start: in a Steam slot (slot offset) and in ours (composit offset)
+		private const int SteamVehicles = 9152, OurVehicles = 10385;   // where the vehicle records start: in a Steam slot (slot offset) and in the converted block that is written 36 bytes into our slot (the game reads the composit from slot + 40, where they are at 10381)
 
 		// Where our packed tail (the world data and the flag memory from byte 9807 of the composit) has its Steam padding: the offsets of
 		// ours at which the Steam copy has extra bytes. After the last one the two are a fixed distance apart.

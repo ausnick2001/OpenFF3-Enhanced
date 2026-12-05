@@ -136,6 +136,7 @@ internal static partial class GlobalScope
 				}
 				for (int i = 0; i < 29; i++)
 				{
+					cursor_[i].IsHand = i >= 1 && i <= 13;   // PORT: the hands on a hero or foe stay where they are; the command and name hands belong to the menus the second screen shows
 					cursor_[i].SetShow(show: false);
 					sys2d.DS2DManager.d2dGetInstance().d2dAddSprite(cursor_[i]);
 				}

@@ -110,7 +110,7 @@ The easiest way to install is with the RecompLauncher (click above). However ins
 You need Windows 10 or 11 (64-bit).
 
 ### Android (experimental)
-There is an Android version for handhelds with buttons, tested so far only on an AYN Thor. It has no touch controls. You still need your own copy of the game: copy your Final Fantasy III (3D remake) folder from Steam or GOG onto the device.
+There is an Android version for handhelds with buttons, tested so far only on an AYN Thor. On a handheld with two screens the lower screen shows the party, the minimap and the battle menus, with a row of tappable buttons (Menu, Save, Reset, Speed, Encounters, OpenFF3 Menu); apart from that row there are no touch controls. The game picks one or two screens by itself; to change it, open the OpenFF3 Menu, then Settings, then *Second screen* (Auto, Single screen or Dual screen). You still need your own copy of the game: copy your Final Fantasy III (3D remake) folder from Steam or GOG onto the device.
 
 1. Download `OpenFF3-Enhanced-<version>-android.apk` from [Releases](../../releases) on the device and tap it to install (Android asks you to allow installs from your browser the first time).
 2. Open the game and allow "All files access" when it asks, then open it again.

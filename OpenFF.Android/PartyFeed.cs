@@ -20,7 +20,10 @@ namespace OpenFF.Client
 
 		public override void Update(GameTime gameTime)
 		{
-			if (!DualScreenSpike.Active || ++_tick % 10 != 0) return;
+			if (!DualScreenSpike.Active) return;
+			try { SecondScreenTouch.Tick(); } catch (Exception) { }   // the battle menus' taps, as pad presses
+			try { SecondScreenButtons.Tick(); } catch (Exception) { }   // the second screen's buttons: taps taken on the game thread
+			if (++_tick % 10 != 0) return;
 			try
 			{
 				if ((GlobalScope.GAMEPART)GlobalScope.sys.FF3PartSys.getCurrentPart() != GlobalScope.GAMEPART.GAMEPART_WORLD) return;

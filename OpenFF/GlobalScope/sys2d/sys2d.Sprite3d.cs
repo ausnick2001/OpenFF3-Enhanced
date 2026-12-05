@@ -27,6 +27,9 @@ internal static partial class GlobalScope
 
 			private TexVram m_PlttKey;
 
+			/// <summary>PORT: this sprite is a battle field hand (standing on a hero or foe); the second screen's panels never hide it. Set by btl.Cursor.</summary>
+			public bool IsHand;
+
 			public Sprite3d()
 			{
 			}

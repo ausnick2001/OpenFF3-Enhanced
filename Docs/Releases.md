@@ -6,7 +6,8 @@ repository. Windows 10/11, x64; the .NET runtime is inside, nothing to install. 
 ## 1.1.0 - OpenFF3 Enhanced (unreleased)
 
 **Added**
-- **Android (experimental).** An Android version, `OpenFF3-Enhanced-1.1.0-android.apk`, made for handhelds with buttons. It has the HD textures (a smaller Android version of the pack), the minimap, the mod list and updates from GitHub. No touch controls. See the instructions below.
+- **Android (experimental).** An Android version, `OpenFF3-Enhanced-1.1.0-android.apk`, made for handhelds with buttons. It has the HD textures (a smaller Android version of the pack), the minimap, the mod list and updates from GitHub. On a handheld with two screens (tested on the AYN Thor) the lower screen shows the party, the minimap and the battle menus, with a row of buttons you can tap: Menu, Save, Reset, Speed, Encounters and the OpenFF3 Menu. Apart from that row there are no touch controls. The game picks one or two screens by itself (a device with a single screen just shows the game as usual); to change it, open the OpenFF3 Menu, then Settings, then Second screen (Auto, Single screen or Dual screen). See the instructions below.
+- **A warning when game files are missing.** If the game asks for several files that the Steam release has and your copy does not (an incomplete copy, most often on Android), it now says so over the title and what to do about it. It only speaks when the game actually asks for a missing file, so files the game never reads cannot set it off.
 
 **Changed**
 - The enemies' tiles on the turn order bar are now the same blue as the menus instead of purple.
@@ -19,7 +20,7 @@ Make sure you have Final Fantasy III 3D installed from either Steam or GOG (GOG 
 
 **Android (experimental)**
 
-Tested so far only on an AYN Thor, so expect rough edges. There is no touch control support: it is made for handhelds with buttons (or a pad connected). You need your own copy of Final Fantasy III (3D remake) from Steam or GOG, copied onto the device.
+Tested so far only on an AYN Thor, so expect rough edges. Apart from the row of buttons on the lower screen of a two-screen handheld there is no touch control support: it is made for handhelds with buttons (or a pad connected). You need your own copy of Final Fantasy III (3D remake) from Steam or GOG, copied onto the device.
 
 1. On the device, download `OpenFF3-Enhanced-1.1.0-android.apk` from the GitHub release page and tap it to install. Android will ask you to allow installs from your browser the first time.
 2. Open OpenFF3 Enhanced. It asks for "All files access" (this keeps your saves, mods and game files safe across reinstalls). Allow it and open the game again.

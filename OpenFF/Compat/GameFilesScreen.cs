@@ -144,6 +144,7 @@ namespace OpenFF.Client
 			OpenFF.Content.GameFiles.Result r = GameFileCheck.Result;
 			bool differ = stage == GameFileCheck.Stage.Done && r != null && !r.Clean;
 			string title = stage == GameFileCheck.Stage.Checking ? "Checking the game files"
+				: differ && GameFileCheck.FromReads ? "Some game files are missing"
 				: differ ? (r.OtherVersion ? "These game files are another version" : "The game files have been changed")
 				: stage == GameFileCheck.Stage.Done ? "The game files are as Steam has them"
 				: stage == GameFileCheck.Stage.NoList ? "No list to check against" : "The check did not finish";
@@ -177,7 +178,8 @@ namespace OpenFF.Client
 				}
 				else if (differ)
 				{
-					lines.Add(r.OtherVersion
+					if (GameFileCheck.FromReads) lines.Add("The game tried to read " + r.Missing.Count + " file(s) that this copy of Final Fantasy III does not have, so some screens may look wrong or crash.");
+					else lines.Add(r.OtherVersion
 						? "Most of them differ from the Steam release OpenFF knows: this looks like another version of the game (the phone's, or one OpenFF has no list for). Menus, text and scenes may look or behave wrong."
 						: "Files a mod installed into the game folder, or from another version, are read as they are: menus, text and scenes may look or behave wrong, or crash.");
 					lines.Add("");
@@ -186,7 +188,12 @@ namespace OpenFF.Client
 					int more = r.Changed.Count + r.Missing.Count - Math.Min(4, r.Changed.Count + r.Missing.Count);
 					if (more > 0) lines.Add("... and " + more + " more (the log lists them)");
 					lines.Add("");
-					lines.Add("To put the game's own back: Steam > " + GameFileCheck.GameName + " > Properties > Installed Files > Verify integrity of game files.");
+					if (!GameFileCheck.FromReads) lines.Add("To put the game's own back: Steam > " + GameFileCheck.GameName + " > Properties > Installed Files > Verify integrity of game files.");
+#if ANDROID
+					else lines.Add("Copy your Final Fantasy III folder onto the device again, with everything in its files and sound folders (the release page has the steps).");
+#else
+					else lines.Add("Steam: " + GameFileCheck.GameName + " > Properties > Installed Files > Verify integrity of game files. GOG: Galaxy's Verify / Repair, or install the game again.");
+#endif
 				}
 				else if (stage == GameFileCheck.Stage.Done) lines.Add("Every file OpenFF reads is the one the Steam release has.");
 				else if (stage == GameFileCheck.Stage.NoList) lines.Add("The game is played from a folder OpenFF has no list of files for (not a Steam install).");

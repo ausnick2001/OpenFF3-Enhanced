@@ -95,6 +95,9 @@ namespace OpenFF.Client
 		/// </summary>
 		public static int Owner { get; private set; }
 
+		/// <summary>The draws now made are the pointing hand's: the second screen's panels never hide it (a hero standing low on the right has his hand in the party's corner).</summary>
+		public static bool Hand;
+
 		/// <summary>The draws until the returned scope is disposed are this object's - and this generation of it: a particle born again in its slot, or a sprite registered again, is a new thing.</summary>
 		public static Owning Own(object who, int generation = 0)
 		{
@@ -130,6 +133,7 @@ namespace OpenFF.Client
 			public Kind Kind;
 			public int Key;             // what it is: primitive, count, texture and states; a text's words and size
 			public int Owner;           // who drew it; 0, nobody said
+			public bool Hand;           // the pointing hand
 			public bool Full;           // drawn into the whole back buffer: drawn again into the whole of it, whatever its size by then
 			public Viewport Viewport;
 			// Draw
@@ -293,6 +297,7 @@ namespace OpenFF.Client
 			r.Kind = Kind.Draw;
 			r.Key = HashCode.Combine((int)mode, loose ? -1 : count, texture == null ? 0 : RuntimeHelpers.GetHashCode(texture), alphaTest, (int)destinationBlend, depthTest);
 			r.Owner = owner;
+			r.Hand = Hand;
 			r.Viewport = device.Viewport;
 			r.Full = IsWhole(device, r.Viewport);
 			r.Mode = mode;
@@ -1254,7 +1259,7 @@ namespace OpenFF.Client
 					}
 
 					case Kind.Draw:
-						if (_mirror ? r.Projection.M34 != 0f : _hide && InPanel(r, whole)) break;   // the second screen's picture is the 2D drawing only; the real frame leaves out what the second screen shows
+						if (_mirror ? r.Projection.M34 != 0f : _hide && !r.Hand && InPanel(r, whole)) break;   // the second screen's picture is the 2D drawing only; the real frame leaves out what the second screen shows
 						ReplayDraw(device, whole, between, near, n, partner == null ? -1 : partner[n], fromPrev, t);
 						break;
 				}

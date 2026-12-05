@@ -74,6 +74,7 @@ namespace OpenFF.Client
 				return false;
 			}
 			_chain.OnOverrideUsed = (name, path) => Log.Write(LogChannel.File, "override in use: " + name);
+			MissingGameFiles.Attach();   // files the game asks for that the install lacks: a warning over the title once there are several
 			Log.Write(LogChannel.File, "content: " + _chain.Describe());
 			// So Crystal can find this client's mods folder.
 			Launch.RecordClient();

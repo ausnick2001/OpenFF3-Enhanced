@@ -84,6 +84,9 @@ namespace OpenFF.Client
 
 		/// <summary>The battle's menus on the second screen (test switch, on for now).</summary>
 		public static bool BattleMenu = true;
+
+		/// <summary>Taps on the battle menus (SecondScreenTouch: they become pad presses). Off: the battle screens only show, and the pad runs them; the button row outside battle always takes taps.</summary>
+		public static bool BattleTouch = false;
 		private static volatile byte[] _battle, _battleHelp;
 		private static int _battleW, _battleH, _helpW, _helpH;
 		private static long _battleAt = -100000;
@@ -128,6 +131,7 @@ namespace OpenFF.Client
 			public string Atk = "", Def = "", NextAtk = "", NextDef = "";
 			public bool NoBoxes;   // the party alone: no command boxes, no help box (before a hero has stepped forward)
 			public int[] GridIcons = Array.Empty<int>();   // the spell book: the orb (white, black, both) beside each spell
+			public bool MoreAbove, MoreBelow;   // the command list: more commands above or below the rows shown (the arrows)
 			public bool Choosing;   // the equipment screen: a hand is chosen and the list is the one in use
 			public string Key = "";
 		}
@@ -429,11 +433,13 @@ namespace OpenFF.Client
 			// The map, drawn as the game's own was: the floor turned about the party, the ways out, the chests, the arrow, the border.
 			private void DrawMap(Canvas canvas, MapFrame f)
 			{
-				int w = Width, h = Height, size = Math.Min(w, h);
+				int w = Width, h = Height - (int)ButtonReserve(), size = Math.Min(w, h);   // the map above the button row
 				float cx = w / 2f, cy = h / 2f;
 				canvas.DrawColor(new AColor(8, 12, 24));
+				canvas.Save();
+				canvas.ClipRect(0, 0, w, h);
 				if (!f.Solid) { _fill.Color = AColor.Argb(80, 0, 0, 0); canvas.DrawRect(0, 0, w, h, _fill); }
-				float scale = h * 0.00315f * f.Zoom;   // pixels a cell
+				float scale = Height * 0.00315f * f.Zoom;   // pixels a cell (the window's height, not the map's, so the zoom stays as it was)
 				float fx = f.Fx, fz = f.Fz;
 				if (_floor != null && _floorStage == f.StageId)
 				{
@@ -482,6 +488,61 @@ namespace OpenFF.Client
 				canvas.DrawRect(0, h - line, w, h, _fill);
 				canvas.DrawRect(0, 0, line, h, _fill);
 				canvas.DrawRect(w - line, 0, w, h, _fill);
+				canvas.Restore();
+			}
+
+			// ---- the button row along the bottom (party and minimap views): Menu, Save, Load, Speed, Encounters, OpenFF3 Menu ----
+			// What a tap can reach on the battle screens: rectangles noted as they are drawn.
+			private sealed class Hit { public RectF R; public string Act; public int I; }
+			private readonly List<Hit> _hits = new List<Hit>();
+			private Hit _hitDown;
+			private void AddHit(float x0, float y0, float x1, float y1, string act, int i) { _hits.Add(new Hit { R = new RectF(x0, y0, x1, y1), Act = act, I = i }); }
+
+			private readonly RectF[] _buttons = { new RectF(), new RectF(), new RectF(), new RectF(), new RectF(), new RectF() };
+			private volatile bool _buttonsOn;
+			private int _pressed = -1;
+
+			/// <summary>The height the row takes from the bottom of the window: its buttons, the gap above them and the one below.</summary>
+			private float ButtonReserve() => (112f + 24f + 12f) * (Height / 1080f);
+
+			private void LayoutButtons()
+			{
+				float s = Height / 1080f, gap = 24 * s, between = 12 * s, bh = 124 * s;   // as tall as the row's room: the same gap above as between the cards
+				float bw = (Width - gap * 2 - between * 5) / 6f, y1 = Height - gap, y0 = y1 - bh;
+				for (int i = 0; i < _buttons.Length; i++) { float x0 = gap + i * (bw + between); _buttons[i].Set(x0, y0, x0 + bw, y1); }
+			}
+
+			private void DrawButtons(Canvas canvas)
+			{
+				LayoutButtons();
+				float s = Height / 1080f;
+				for (int i = 0; i < _buttons.Length; i++)
+				{
+					string id = SecondScreenButtons.Ids[i];
+					bool on = SecondScreenButtons.Enabled(id), down = _pressed == i && on;
+					RectF r = _buttons[i];
+					DrawWindow(canvas, r.Left, r.Top, r.Right, r.Bottom, s, down);
+					if (!on) { _fill.Color = AColor.Argb(140, 8, 12, 24); canvas.DrawRoundRect(r.Left, r.Top, r.Right, r.Bottom, 14 * s, 14 * s, _fill); }   // greyed out: it cannot be done here
+					AColor colour = !on ? new AColor(120, 128, 160) : AColor.White;
+					string label = SecondScreenButtons.Label(id);
+					float size = 36 * s, room = r.Width() - 20 * s, cy = (r.Top + r.Bottom) / 2f, cx = (r.Left + r.Right) / 2f;
+					_text.TextSize = size; _text.SetTypeface(Typeface.DefaultBold);
+					int split = label.LastIndexOf(' ');
+					if (_text.MeasureText(label) <= room || split < 0)
+					{
+						while (size > 20 * s && _text.MeasureText(label) > room) { size -= s; _text.TextSize = size; }
+						Write(canvas, label, cx, cy + size * 0.36f, size, colour, true, Paint.Align.Center);
+					}
+					else
+					{
+						// Too long for one line: the last word below the rest ("Encounters" over "1×", "OpenFF3" over "Menu").
+						string a = label.Substring(0, split), b = label.Substring(split + 1);
+						size = 32 * s; _text.TextSize = size;
+						while (size > 18 * s && Math.Max(_text.MeasureText(a), _text.MeasureText(b)) > room) { size -= s; _text.TextSize = size; }
+						Write(canvas, a, cx, cy - size * 0.19f, size, colour, true, Paint.Align.Center);
+						Write(canvas, b, cx, cy + size * 0.9f, size, colour, true, Paint.Align.Center);
+					}
+				}
 			}
 
 			private readonly Paint _text = new Paint { AntiAlias = true };
@@ -555,11 +616,11 @@ namespace OpenFF.Client
 				int w = Width, h = Height;
 				float s = h / 1080f;
 				canvas.DrawColor(new AColor(8, 12, 24));
-				float gap = 24 * s, rowH = (h - gap * 5) / 4f;
+				float gap = 24 * s, rowH = (h - gap * 5 - ButtonReserve()) / 4f;   // the cards a little shorter, the button row under them
 				for (int i = 0; i < cards.Length && i < 4; i++)
 				{
 					float y0 = gap + i * (rowH + gap);
-					DrawCard(canvas, cards[i], gap, y0, w - gap, y0 + rowH, s, false);
+					DrawCard(canvas, cards[i], gap, y0, w - gap, y0 + rowH, rowH / 240f, false);
 				}
 			}
 
@@ -681,6 +742,7 @@ namespace OpenFF.Client
 					float y0 = top + i * (rowH + gap), y1 = y0 + rowH;
 					bool on = i == b.Selected;
 					DrawWindow(canvas, margin, y0, margin + colW, y1, s, on);
+					if (!b.NoBoxes && !string.IsNullOrEmpty(b.Rows[i])) AddHit(margin, y0, margin + colW, y1, "row", i);
 					AColor ink = b.Dim[i] ? new AColor(150, 150, 170) : AColor.White;
 					Write(canvas, b.Rows[i], margin + 96 * s, y0 + rowH / 2f + 18 * s, 52 * s, ink, true, Paint.Align.Left);
 					if (on)
@@ -690,6 +752,26 @@ namespace OpenFF.Client
 						Android.Graphics.Path arrow = new Android.Graphics.Path();
 						arrow.MoveTo(hx, hy - 20 * s); arrow.LineTo(hx + 40 * s, hy); arrow.LineTo(hx, hy + 20 * s); arrow.Close();
 						canvas.DrawPath(arrow, _fill);
+					}
+				}
+				// Scroll triangles: up in the first row's top right corner when there are commands above, down in the last row's bottom right when there are more below.
+				if (b.Rows.Length > 1)
+				{
+					_fill.Color = new AColor(235, 240, 255);
+					float tx = margin + colW - 44 * s, tw2 = 20 * s, th = 24 * s;
+					if (b.MoreAbove)
+					{
+						float ty = top + 18 * s;
+						Android.Graphics.Path up = new Android.Graphics.Path();
+						up.MoveTo(tx, ty); up.LineTo(tx + tw2, ty + th); up.LineTo(tx - tw2, ty + th); up.Close();
+						canvas.DrawPath(up, _fill);
+					}
+					if (b.MoreBelow)
+					{
+						float ty = top + b.Rows.Length * rowH + (b.Rows.Length - 1) * gap - 18 * s;
+						Android.Graphics.Path down = new Android.Graphics.Path();
+						down.MoveTo(tx, ty); down.LineTo(tx + tw2, ty - th); down.LineTo(tx - tw2, ty - th); down.Close();
+						canvas.DrawPath(down, _fill);
 					}
 				}
 				// The party, the hero choosing outlined in gold; the auto battle button under it.
@@ -799,17 +881,18 @@ namespace OpenFF.Client
 			}
 
 			/// <summary>The item list: the help box, a page of two-column rows with the counts, the party along the bottom.</summary>
-			/// <summary>Choosing a target: the help line, the list of enemies (or allies), the party, and the Back / All / Switch side buttons.</summary>
+			/// <summary>Choosing a target: the help line, the list of enemies (or allies), the party, and a hint for the all-targets press.</summary>
 			private void DrawTarget(Canvas canvas, BattleScreen b)
 			{
 				int w = Width, h = Height;
 				float s = h / 1080f, margin = 24 * s, gap = 14 * s;
 				canvas.DrawColor(AColor.Black);
 				DrawHelpBox(canvas, b, w, s, margin, 110 * s);
-				float btnH = 130 * s, stripH = 130 * s;
-				float btnTop = h - margin - btnH, stripTop = btnTop - 18 * s - stripH;
+				float stripH = 130 * s;
+				float stripTop = h - margin - stripH;
 				float top = margin + 110 * s + 18 * s + 40 * s, bottom = stripTop - 18 * s - 40 * s;
 				Write(canvas, b.TargetEnemies ? "Enemies" : "Allies", margin + 8 * s, top - 10 * s, 28 * s, new AColor(170, 182, 216), false, Paint.Align.Left);
+				if (b.CanAll) Write(canvas, b.TargetEnemies ? "\u25C0  all enemies" : "all allies  \u25B6", w - margin - 8 * s, top - 10 * s, 28 * s, new AColor(170, 182, 216), false, Paint.Align.Right);   // a hint for the pad: left aims at all enemies, right at all allies
 				int n = b.TargetNames == null ? 0 : b.TargetNames.Length;
 				float rowH = n == 0 ? 0 : Math.Min(130 * s, (bottom - top - gap * (n - 1)) / n);
 				for (int i = 0; i < n; i++)
@@ -817,6 +900,7 @@ namespace OpenFF.Client
 					float y0 = top + i * (rowH + gap), x0 = margin, x1 = w - margin;
 					bool on = b.TargetPicked[i], grey = b.TargetDim[i];
 					DrawWindow(canvas, x0, y0, x1, y0 + rowH, s, on);
+					if (!grey) AddHit(x0, y0, x1, y0 + rowH, "trow", i);
 					AColor ink = grey ? new AColor(118, 126, 150) : on ? new AColor(255, 233, 168) : AColor.White;
 					float right = x1 - 32 * s;
 					PartyCard card = b.TargetCards != null && i < b.TargetCards.Length ? b.TargetCards[i] : null;
@@ -840,19 +924,6 @@ namespace OpenFF.Client
 					}
 				}
 				DrawStrip(canvas, b, w, h, s, margin, 10 * s, stripH, stripTop);
-				// Buttons: Back always; All and Switch side when the game offers them (All is lit while all are aimed at).
-				int count = 1 + (b.CanAll ? 1 : 0) + (b.CanSwitch ? 1 : 0);
-				float bw = (w - margin * 2f - 16 * s * (count - 1)) / count;
-				int at = 0;
-				for (int k = 0; k < 3; k++)
-				{
-					string label = k == 0 ? "Back" : k == 1 ? (b.CanAll ? (b.TargetEnemies ? "All enemies" : "All allies") : null) : (b.CanSwitch ? "Switch side" : null);
-					if (label == null) continue;
-					float x0 = margin + at++ * (bw + 16 * s);
-					bool lit = k == 1 && b.TargetAll;
-					DrawWindow(canvas, x0, btnTop, x0 + bw, btnTop + btnH, s, lit);
-					Write(canvas, label, x0 + bw / 2f, btnTop + btnH / 2f + 17 * s, 48 * s, lit ? new AColor(255, 233, 168) : AColor.White, true, Paint.Align.Center);
-				}
 			}
 
 			private void DrawItems(Canvas canvas, BattleScreen b)
@@ -1038,6 +1109,8 @@ namespace OpenFF.Client
 				bool live = !battleLive && frame != null && nowMs - _lastPublish < 600;
 				bool partyLive = !battleLive && !live && party != null && party.Length > 0 && nowMs - _partyAt < 1500;
 				bool blackout = nowMs - _blackAt < 1200;
+				_buttonsOn = false;
+				_hits.Clear();
 				if (screenLive || battleLive || live || partyLive || blackout) _liveAt = nowMs;
 				lock (_lock)
 				{
@@ -1054,12 +1127,12 @@ namespace OpenFF.Client
 					}
 					else if (live)
 					{
-						try { DrawMap(canvas, frame); }
+						try { DrawMap(canvas, frame); DrawButtons(canvas); _buttonsOn = true; }
 						catch (Exception e) { Say("drawing the map: " + e.Message); }
 					}
 					else if (partyLive)
 					{
-						try { DrawParty(canvas, party); }
+						try { DrawParty(canvas, party); DrawButtons(canvas); _buttonsOn = true; }
 						catch (Exception e) { Say("drawing the party: " + e.Message); }
 					}
 					else if (nowMs - _liveAt < 4000)
@@ -1084,11 +1157,58 @@ namespace OpenFF.Client
 				else if (nowMs - _liveAt < 4000) PostInvalidateDelayed(4100 - (int)(nowMs - _liveAt));   // look again once the frames stop coming
 			}
 
+			private void Tap(Hit hit)
+			{
+				Say("tap " + hit.Act + " " + hit.I);
+				switch (hit.Act)
+				{
+					case "row": SecondScreenTouch.Aim(0, hit.I, true); break;      // a command: the hand goes to it and it is chosen
+					case "trow": SecondScreenTouch.Aim(5, hit.I, true); break;     // a target: the same
+					case "tback": SecondScreenTouch.Press("b"); break;
+					case "tall": SecondScreenTouch.ToggleAll(hit.I == 1); break;
+				}
+			}
+
 			public override bool OnTouchEvent(MotionEvent e)
 			{
 				_touches++;
 				_last = e.Action + " at " + (int)e.GetX() + "," + (int)e.GetY();
 				if (e.Action == MotionEventActions.Down || e.Action == MotionEventActions.Up) Say("touch " + _last);
+				if (_buttonsOn)
+				{
+					// A tap on a button of the row: pressed while the finger is down, done when it lifts on the same button.
+					float x = e.GetX(), y = e.GetY(), slop = 6 * (Height / 1080f);
+					int hit = -1;
+					for (int i = 0; i < _buttons.Length; i++)
+						if (x >= _buttons[i].Left - slop && x <= _buttons[i].Right + slop && y >= _buttons[i].Top - slop && y <= _buttons[i].Bottom + slop) hit = i;
+					if (e.Action == MotionEventActions.Down) { _pressed = hit; Invalidate(); }
+					else if (e.Action == MotionEventActions.Move) { if (hit != _pressed && _pressed != -1) { _pressed = -1; Invalidate(); } }
+					else if (e.Action == MotionEventActions.Up)
+					{
+						if (hit >= 0 && hit == _pressed && SecondScreenButtons.Enabled(SecondScreenButtons.Ids[hit]))
+						{
+							Say("button " + SecondScreenButtons.Ids[hit]);
+							SecondScreenButtons.Press(SecondScreenButtons.Ids[hit]);
+							PostInvalidateDelayed(150); PostInvalidateDelayed(600);   // the label changes once the game has taken the press
+						}
+						_pressed = -1; Invalidate();
+					}
+					else if (e.Action == MotionEventActions.Cancel) { _pressed = -1; Invalidate(); }
+				}
+				else if (BattleTouch && _hits.Count > 0)
+				{
+					// A tap on a row or button of a battle menu: done when the finger lifts on what it came down on.
+					float x = e.GetX(), y = e.GetY();
+					Hit hit = null;
+					foreach (Hit h in _hits) if (x >= h.R.Left && x <= h.R.Right && y >= h.R.Top && y <= h.R.Bottom) { hit = h; break; }
+					if (e.Action == MotionEventActions.Down) _hitDown = hit;
+					else if (e.Action == MotionEventActions.Up)
+					{
+						if (hit != null && _hitDown != null && hit.Act == _hitDown.Act && hit.I == _hitDown.I) Tap(hit);   // the same row or button (the screen redraws all the time, so the rectangles themselves are new ones)
+						_hitDown = null;
+					}
+					else if (e.Action == MotionEventActions.Cancel) _hitDown = null;
+				}
 				return true;
 			}
 		}

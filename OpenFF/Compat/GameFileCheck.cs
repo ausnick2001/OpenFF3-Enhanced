@@ -30,13 +30,23 @@ namespace OpenFF.Client
 		/// <summary>The game's name for the panel ("Final Fantasy III").</summary>
 		public static string GameName => Launch.Game == "ff4" ? "Final Fantasy IV" : "Final Fantasy III";
 		public static string Error { get; private set; }
+		/// <summary>The warning came from files the game asked for and this install lacks (MissingFiles), not from a check of the whole install.</summary>
+		public static bool FromReads { get; private set; }
+
+		/// <summary>MissingFiles found the game reading for files the release has and this install does not: the panel says so over the title.</summary>
+		public static void Raise(OpenFF.Content.GameFiles.Result result)
+		{
+			if (Now == Stage.Checking || Now == Stage.Done && Asked) return;
+			Result = result; Error = null; Asked = false; FromReads = true;
+			Now = Stage.Done;
+		}
 
 		private static string Folder => DataFolder.Settings;
 		private static string CachePath => Path.Combine(Folder, "game-files-" + Launch.Game + ".json");
 		private static string DismissedPath => Path.Combine(Folder, "game-files-" + Launch.Game + ".ok");
 
 		/// <summary>The list for the game being played, from its install: Steam's (GOG's copy is checked against it too until it has a list of its own).</summary>
-		private static string ListPath => Path.Combine(AppContext.BaseDirectory, "Data", "game-files", Launch.Game + "-steam.json.gz");
+		internal static string ListPath => Path.Combine(AppContext.BaseDirectory, "Data", "game-files", Launch.Game + "-steam.json.gz");
 
 		/// <summary>A check in the background; asked is the player's (Settings), which says its answer even when the files are fine.</summary>
 		public static void Start(bool asked)
@@ -44,6 +54,7 @@ namespace OpenFF.Client
 			if (Now == Stage.Checking) { Asked |= asked; return; }
 			string root = Launch.ResolveRoot();
 			Asked = asked;
+			FromReads = false;
 			Result = null;
 			Error = null;
 			Got = Total = 0;

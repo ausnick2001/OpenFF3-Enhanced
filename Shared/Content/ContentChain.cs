@@ -281,6 +281,9 @@ namespace OpenFF.Content
 			return TryRead(name, out byte[] data) ? data : null;
 		}
 
+		/// <summary>Told the name of every file asked for that was found nowhere (the client watches it for files its install should have: MissingFiles).</summary>
+		public static Action<string> OnMissing;
+
 		public bool TryRead(string name, out byte[] data)
 		{
 			bool found = TryReadRaw(name, out data);
@@ -290,6 +293,7 @@ namespace OpenFF.Content
 				if (other != null) return TryRead(other, out data);
 			}
 			if (found && _transforms.Count > 0) data = Transform(name, data);
+			if (!found && OnMissing != null) { try { OnMissing(name); } catch (Exception) { } }
 			return found;
 		}
 
