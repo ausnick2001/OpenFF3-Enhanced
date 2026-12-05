@@ -45,6 +45,15 @@ internal static partial class GlobalScope
 
 			private sys2d.Sprite3d protectCell = new sys2d.Sprite3d();
 
+			/// <summary>PORT: what the game shows as the attack and defence the choice would give (the second screen draws them), and which way each moves.</summary>
+			public static string SecondNextAttack;
+
+			public static string SecondNextDefense;
+
+			public static int SecondAttackArrow;
+
+			public static int SecondDefenseArrow;
+
 			public MBBattleEquip()
 			{
 				for (int i = 0; i < 8; i++)
@@ -451,6 +460,10 @@ internal static partial class GlobalScope
 				}
 				if (flag)
 				{
+					SecondNextAttack = num.ToString();
+					SecondNextDefense = num2.ToString();
+					SecondAttackArrow = 0;
+					SecondDefenseArrow = 0;
 					message_[2].release();
 					message_[2] = null;
 					dgs.msg.CMessageSys.getInstance().changeValueFont(num, out after);
@@ -473,6 +486,10 @@ internal static partial class GlobalScope
 					protectCell.SetShow(show: false);
 					return;
 				}
+				SecondNextAttack = num3.ToString();
+				SecondNextDefense = num4.ToString();
+				SecondAttackArrow = ((num < num3) ? 1 : ((num > num3) ? (-1) : 0));
+				SecondDefenseArrow = ((num2 < num4) ? 1 : ((num2 > num4) ? (-1) : 0));
 				message_[2].release();
 				message_[2] = null;
 				dgs.msg.CMessageSys.getInstance().changeValueFont(num3, out after);

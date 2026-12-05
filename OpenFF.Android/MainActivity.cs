@@ -125,6 +125,9 @@ namespace OpenFF.Client
 			ModListScreen.Attach(game);   // the title's entries (Play opening FMV, Mods)
 			PauseMenu.Attach(game);       // the client's menu: Esc, or the pad's Start held
 			QolIndicator.Attach(game);
+			PerfOverlay.Attach(game);
+			PartyFeed.Attach(game);   // the party for the second screen
+			BattleFeed.Attach(game);   // the battle's command menu for the second screen
 			Notices.Attach(game);
 			AbilitiesMenu.Attach(game);
 			AutoBattleHint.Attach(game);
@@ -144,11 +147,15 @@ namespace OpenFF.Client
 			TexturesScreen.Attach(game);
 			HdTextures.CheckAtStart();
 			HdTextures.UpdateAtStart();
+			// Tried 2026-12-04 and taken out: DisplayTiming.AndroidRefresh = () => WindowManager.DefaultDisplay.RefreshRate; held the frames to the screen's refresh, but the late frames stayed and it felt off.
+			HitchLog.Extra = () => "; screen " + WindowManager.DefaultDisplay.RefreshRate.ToString("0.#") + " Hz; second screen " + (DualScreenSpike.Active ? "on" : "off");
 			HitchLog.Attach(game);   // frame times in the log: any frame over 40 ms, and a summary every 10 s
 			Gamer.SignalLocalSignIn();
 			Log.Write(LogChannel.General, "content root: " + contentRoot);
 
 			SetContentView((View)game.Services.GetService(typeof(View)));
+			DualScreenSpike.AttachEnd(game, app);
+			DualScreenSpike.Schedule(this, app);   // only when /sdcard/OpenFF3/app/dualscreen-spike exists
 			game.Run();
 		}
 

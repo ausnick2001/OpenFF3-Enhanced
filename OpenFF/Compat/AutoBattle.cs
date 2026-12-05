@@ -425,7 +425,7 @@ namespace OpenFF.Client
 			DrawOrder = int.MaxValue - 6;
 		}
 
-		public static void Attach(Game game) => game.Components.Add(new AutoBattleHint(game));
+		public static void Attach(Game game) => game.Components.Add(_instance = new AutoBattleHint(game));
 
 		/// <summary>The pad button bound to auto battle: the picture's name in pad-icons (null when it has none), its name on a PlayStation pad and on another; empty names when it is unbound.</summary>
 		internal static (string Picture, string Ps, string Other) BoundButton()
@@ -459,8 +459,14 @@ namespace OpenFF.Client
 		}
 
 		// OpenFF: on a window wider than 16:9 this screen is drawn in the centred 16:9 frame (WideScreen), as it always was on 16:9.
+		private static AutoBattleHint _instance;
+
+		/// <summary>The second screen's picture draws the hint itself (BattleMirror): the screen's own pass leaves it out.</summary>
+		public static void DrawForSecondScreen() => _instance?.Draw(null);
+
 		public override void Draw(GameTime gameTime)
 		{
+			if (FrameCapture.SecondScreenHides) return;
 			var framed = WideScreen.EnterFrame(GraphicsDevice);
 			try { DrawInFrame(gameTime); }
 			finally { WideScreen.Leave(GraphicsDevice, framed); }

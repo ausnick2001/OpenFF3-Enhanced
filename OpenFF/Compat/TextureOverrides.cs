@@ -39,7 +39,8 @@ namespace OpenFF.Client
 	{
 		private static double _decodeMs; private static long _decodeBytes; private static int _decodeCount;   // what the PNGs cost so far (logged with each)
 		private static readonly Dictionary<string, string> _files = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-		private static readonly Dictionary<string, (int W, int H, byte[] Rgba)> _decoded = new Dictionary<string, (int, int, byte[])>(StringComparer.OrdinalIgnoreCase);
+		// Each picture decoded once, by whoever asks first (the game's thread, or Prefetch's on the stage it is about to load); the other waits for it rather than decoding it again.
+		private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<(int W, int H, byte[] Rgba)>> _decoded = new System.Collections.Concurrent.ConcurrentDictionary<string, Lazy<(int, int, byte[])>>(StringComparer.OrdinalIgnoreCase);
 		// the pinned ones: texture name -> (the package part of the file's name, the file's key)
 		private static readonly Dictionary<string, List<(string Package, string Key)>> _pinned = new Dictionary<string, List<(string, string)>>(StringComparer.OrdinalIgnoreCase);
 		private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<byte[], string> _sources = new System.Runtime.CompilerServices.ConditionalWeakTable<byte[], string>();
@@ -107,6 +108,35 @@ namespace OpenFF.Client
 
 		public static bool Any => _files.Count > 0;
 
+		private static Lazy<(int W, int H, byte[] Rgba)> Entry(string key) =>
+			_decoded.GetOrAdd(key, k => new Lazy<(int, int, byte[])>(() => Decode(_files[k]), System.Threading.LazyThreadSafetyMode.ExecutionAndPublication));
+
+		/// <summary>
+		/// A stage is about to load: its pictures (the mods' "d01_05.<texture>.png") are decoded now on a worker, while the game's thread
+		/// goes on with the stage's model, casts and music, so they are there when the textures are asked for - the big ones took about
+		/// 50-100 ms each on the game's thread, the first time into a stage.
+		/// </summary>
+		public static void Prefetch(string stage)
+		{
+			try
+			{
+				if (_files.Count == 0 || string.IsNullOrEmpty(stage)) return;
+				string prefix = stage + ".";
+				List<string> keys = new List<string>();
+				foreach (string key in _files.Keys) if (key.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) keys.Add(key);
+				if (keys.Count == 0) return;
+				Log.Write(LogChannel.File, "textures: " + keys.Count + " picture(s) of stage " + stage + " decoded ahead");
+				System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+				{
+					foreach (string key in keys)
+					{
+						try { _ = Entry(key).Value; } catch (Exception) { }
+					}
+				});
+			}
+			catch (Exception) { }
+		}
+
 		/// <summary>A package's bytes remembered with the file they were read from (the game's own name for it, "files/j104.ntxp.lz").</summary>
 		public static void NoteSource(Array data, string filename)
 		{
@@ -165,15 +195,17 @@ namespace OpenFF.Client
 			}
 			if (key == null && _files.ContainsKey(texture)) key = texture;
 			if (key == null) return false;
-			if (!_decoded.TryGetValue(key, out (int W, int H, byte[] Rgba) got))
+			Lazy<(int W, int H, byte[] Rgba)> lazy = Entry(key);
+			(int W, int H, byte[] Rgba) got;
+			if (!lazy.IsValueCreated)
 			{
 				long began = System.Diagnostics.Stopwatch.GetTimestamp();
-				got = Decode(_files[key]);
-				_decoded[key] = got;
+				got = lazy.Value;
 				double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - began) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
 				_decodeMs += ms; _decodeBytes += got.Rgba?.Length ?? 0; _decodeCount++;
 				if (got.Rgba != null) Log.Write(LogChannel.File, "textures: " + texture + (package != null ? " of " + package : "") + " drawn from " + Path.GetFileName(_files[key]) + " (" + got.W + "x" + got.H + ") decoded in " + ms.ToString("F0") + " ms; " + _decodeCount + " so far, " + _decodeMs.ToString("F0") + " ms and " + (_decodeBytes >> 20) + " MB of pixels in all, process memory " + (GC.GetTotalMemory(false) >> 20) + " MB managed");
 			}
+			else got = lazy.Value;
 			if (got.Rgba == null) return false;
 			width = got.W; height = got.H; rgba = got.Rgba;
 			return true;
@@ -239,7 +271,29 @@ namespace OpenFF.Client
 			return faces;
 		}
 
+		/// <summary>
+		/// A picture's pixels, with no graphics system in it (so a worker can do it): StbImageSharp, the decoder MonoGame's own FromStream uses,
+		/// and the same blacking-out of the pixels of no alpha. If it cannot read one, the game's thread has the old way (a texture made and read back).
+		/// </summary>
 		private static (int, int, byte[]) Decode(string path)
+		{
+			try
+			{
+				StbImageSharp.ImageResult image = StbImageSharp.ImageResult.FromMemory(File.ReadAllBytes(path), StbImageSharp.ColorComponents.RedGreenBlueAlpha);
+				byte[] rgba = image.Data;
+				for (int i = 3; i < rgba.Length; i += 4)
+					if (rgba[i] == 0) { rgba[i - 3] = 0; rgba[i - 2] = 0; rgba[i - 1] = 0; }
+				return (image.Width, image.Height, rgba);
+			}
+			catch (Exception ex)
+			{
+				if (System.Threading.Thread.CurrentThread.IsThreadPoolThread) return (0, 0, null);   // not a worker's to do (it would wait on the game's thread); asked for again there
+				Log.Write(LogChannel.File, "textures: " + Path.GetFileName(path) + " read the old way: " + ex.Message);
+				return DecodeWithDevice(path);
+			}
+		}
+
+		private static (int, int, byte[]) DecodeWithDevice(string path)
 		{
 			try
 			{

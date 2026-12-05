@@ -575,6 +575,55 @@ internal static partial class GlobalScope
 				jobPenaltyTime_ = value;
 			}
 
+			/// <summary>PORT: whether doEquip would take this item into that hand, decided without changing anything (the second screen greys what would be refused).</summary>
+			public bool SecondScreenCanEquip(int points, short item_id)
+			{
+				try
+				{
+					itm.ItemBaseParameter itemBaseParameter = itm.ItemManager.instance().itemParameter(item_id);
+					if (itemBaseParameter == null)
+					{
+						return true;
+					}
+					itm.CATEGORY cATEGORY = itm.ItemManager.instance().itemCategory(item_id);
+					int num = -1;
+					if (cATEGORY == itm.CATEGORY.CATEGORY_WEAPON)
+					{
+						itm.WeaponParameter weaponParameter = itm.ItemManager.instance().weaponParameter(item_id);
+						if (!isCanEquipWeapon(points, weaponParameter))
+						{
+							return false;
+						}
+						num = weaponParameter.system();
+						if (num == 8 && !isCanEquipArrow(points, weaponParameter))
+						{
+							return false;
+						}
+					}
+					else if (cATEGORY == itm.CATEGORY.CATEGORY_PROTECTION)
+					{
+						if (!isCanEquipProtection(points, itm.ItemManager.instance().protectionParameter(item_id)))
+						{
+							return false;
+						}
+					}
+					else
+					{
+						return false;
+					}
+					if ((points != 0 && points != 1) || num == 7 || num == 8 || num == 16)
+					{
+						return true;
+					}
+					bool bowOrHarp = equipParameter().equipPoint((points == 0) ? 1 : 0).isEquipBow() || equipParameter().equipPoint((points == 0) ? 1 : 0).isEquipHarp();
+					return !bowOrHarp;
+				}
+				catch (System.Exception)
+				{
+					return true;
+				}
+			}
+
 			public bool doEquip(int points, short item_id, bool sort)
 			{
 				itm.ItemBaseParameter itemBaseParameter = itm.ItemManager.instance().itemParameter(item_id);

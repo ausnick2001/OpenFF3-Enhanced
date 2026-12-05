@@ -37,6 +37,9 @@ namespace OpenFF.Client
 
 		public static void BattleStarting()
 		{
+#if ANDROID
+			OpenFF.Client.BattleFeed.EncounterStarted();
+#endif
 			Trace.Battle();
 			if (!On) return;
 			int formation = -1, map = 0;

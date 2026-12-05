@@ -134,6 +134,18 @@ namespace OpenFF.Client
 		/// </summary>
 		public static Array Patch(string fileName, Array bytes)
 		{
+			// Timed: each load of a layout file (every map change) runs the patch, and what it costs shows in the log.
+			long began = System.Diagnostics.Stopwatch.GetTimestamp(), allocated = GC.GetAllocatedBytesForCurrentThread();
+			try { return PatchCore(fileName, bytes); }
+			finally
+			{
+				double ms = (System.Diagnostics.Stopwatch.GetTimestamp() - began) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+				if (ms >= 5) Log.Write(LogChannel.File, "menus: " + Path.GetFileName(fileName ?? "") + " patched in " + ms.ToString("F0") + " ms, " + ((GC.GetAllocatedBytesForCurrentThread() - allocated) >> 10) + " KB allocated");
+			}
+		}
+
+		private static Array PatchCore(string fileName, Array bytes)
+		{
 			string file = Path.GetFileName(fileName ?? "");
 			_loadedFile = file;
 			// Out of the menus' file, no backdrop of a mod's stays put in place of a screen's.

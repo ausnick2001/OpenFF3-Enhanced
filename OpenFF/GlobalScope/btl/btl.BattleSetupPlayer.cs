@@ -231,8 +231,68 @@ internal static partial class GlobalScope
 
 			private menu.TargetWindow groupWindow_;
 
+			/// <summary>PORT: the selection in progress, for the second screen (OpenFF.Android BattleFeed): which menu is open, who chooses, the command list.</summary>
+			public static BattleSetupPlayer Current;
+			public int SecondScreenPlayer => nowPlayer_;
+			public COMMAND_STATE SecondScreenCommandState => commandState_;
+			public PLAYER_STATE SecondScreenState => state_;
+			public WINDOW_STATE SecondScreenWindowState => windowState_;
+			public BattleCommandWindow SecondScreenCommandWindow => battleWindow_;
+			private BattleSystem secondSys_;
+
+			/// <summary>PORT: the target being chosen, for the second screen: which side, who can be picked (names, party slots for allies), who is picked now (one, a group or all), what is dimmed, and which of the All / Switch side buttons the game offers. False when no target is being chosen (or not yet set up).</summary>
+			public bool SecondScreenTargets(out bool enemies, out string[] names, out bool[] picked, out bool[] dim, out int[] slots, out int mode, out bool canAll, out bool canSwitch)
+			{
+				enemies = commandState_ == COMMAND_STATE.SELECT_ENEMY;
+				names = null; picked = null; dim = null; slots = null; mode = selectTargetState_; canAll = false; canSwitch = false;
+				if (secondSys_ == null || (commandState_ != COMMAND_STATE.SELECT_ENEMY && commandState_ != COMMAND_STATE.SELECT_PLAYER)) return false;
+				BattlePlayer me = secondSys_.characterManager().playerParty().battlePlayer(nowPlayer_);
+				if (me == null) return false;
+				System.Collections.Generic.List<string> n = new System.Collections.Generic.List<string>();
+				System.Collections.Generic.List<bool> pk = new System.Collections.Generic.List<bool>(), dm = new System.Collections.Generic.List<bool>();
+				System.Collections.Generic.List<int> sl = new System.Collections.Generic.List<int>();
+				if (enemies)
+				{
+					BattleMonsterParty mp = secondSys_.characterManager().monsterParty();
+					int[] order = new int[6] { 4, 3, 5, 1, 0, 2 };
+					int[] same = new int[256];
+					for (int k = 0; k < 6; k++) { BattleMonster m = mp.battleMonster(order[k]); if (m.isBattle()) same[m.monsterId() & 255]++; }
+					int[] seen = new int[256];
+					for (int k = 0; k < 6; k++)
+					{
+						BattleMonster m = mp.battleMonster(order[k]);
+						if (!m.isBattle()) continue;
+						string name = dgs.msg.CMessageSys.getInstance().Main().getMessage((uint)m.monster().nameId()) ?? "";
+						if (same[m.monsterId() & 255] > 1) name += " " + (char)('A' + seen[m.monsterId() & 255]++);
+						bool on = selectTargetState_ == 4;
+						for (int t = 0; t < 12 && !on; t++) if (me.targetId(t) >= 0 && me.targetId(t) == m.battleCharacterId()) on = true;
+						n.Add(name); pk.Add(on); dm.Add(false); sl.Add(order[k]);
+					}
+					canAll = mp.aliveNumber() > 1 && (allSelectFlag_ & 4) != 0;
+				}
+				else
+				{
+					BattleParty party = secondSys_.characterManager().playerParty();
+					for (int k = 0; k < 4; k++)
+					{
+						BattlePlayer a = party.battlePlayer(k);
+						if (!a.isEnable()) continue;
+						bool on = selectTargetState_ != 1;
+						for (int t = 0; t < 12 && !on; t++) if (me.targetId(t) >= 0 && me.targetId(t) == a.battleCharacterId()) on = true;
+						bool ok = a.isBattle() || me.isSelectDeadOrStoneTargetCommand();
+						n.Add(a.player().name()); pk.Add(on); dm.Add(!ok); sl.Add(k);
+					}
+					canAll = party.aliveNumber() > 1 && (allSelectFlag_ & 4) != 0;
+				}
+				canSwitch = changeWindow_ != null && changeWindow_.isShowTarget();
+				names = n.ToArray(); picked = pk.ToArray(); dim = dm.ToArray(); slots = sl.ToArray();
+				return true;
+			}
+
 			public override void initialize(BattleSystem B)
 			{
+				Current = this;
+				secondSys_ = B;
 				if (OpenFF.Client.BattleFlow.Active)
 				{
 					// PORT: turn by turn (OpenFF.Client.BattleFlow): the round's bookkeeping only - no windows, no command view;
@@ -3636,6 +3696,37 @@ internal static partial class GlobalScope
 					return false;
 				}
 				return player.player().isUseMagic(magicId, 1);
+			}
+
+			/// <summary>PORT: whether the player now choosing could use this item from the list (what the game's own choice checks), for the second screen to grey the others.</summary>
+			public bool SecondScreenUsable(int itemId, bool throwing)
+			{
+				try
+				{
+					if (itm.ItemManager.instance().itemParameter((short)itemId) == null)
+					{
+						return false;
+					}
+					if (throwing)
+					{
+						return itm.ItemManager.instance().itemCategory((short)itemId) == itm.CATEGORY.CATEGORY_WEAPON;
+					}
+					if (itm.ItemManager.instance().magicParameter((short)itemId) != null)
+					{
+						return false;
+					}
+					pl.Player player = pl.PlayerParty.instance().player((byte)SecondScreenPlayer);
+					itm.WeaponParameter weaponParameter = itm.ItemManager.instance().weaponParameter((short)itemId);
+					if (weaponParameter != null && (!player.isEquipItem(weaponParameter.equipJob()) || weaponParameter.useItemId() <= 0))
+					{
+						return false;
+					}
+					return new itm.ItemUse().isUseInBattle(itemId);
+				}
+				catch (System.Exception)
+				{
+					return true;
+				}
 			}
 
 			public bool isUseItem(int itemId, BattlePlayer player)

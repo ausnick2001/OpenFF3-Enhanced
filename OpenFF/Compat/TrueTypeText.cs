@@ -100,7 +100,7 @@ namespace OpenFF.Client
 		/// </summary>
 		public const float SizeFactor = 2f;//1.15f;
 
-        private static bool _initialised;
+        private static bool _initialised, _menusWarmed;
 
 		/// <summary>
 		/// Finds and loads the faces. Called from the text path once the content is open,
@@ -147,6 +147,8 @@ namespace OpenFF.Client
 				if (Enabled)
 				{
 					LoadTitleFace();
+					PrewarmFaces();
+					PrewarmSizes();
 				}
 			}
 			catch (Exception ex)
@@ -240,8 +242,10 @@ namespace OpenFF.Client
 			Dictionary<int, DynamicSpriteFont> fonts = title ? _titleFonts : _fonts;
 			if (!fonts.TryGetValue(key, out DynamicSpriteFont font))
 			{
-				font = (title ? _titleSystem : _system).GetFont(size * SizeFactor * _viewportScale);
+				float pixels = size * SizeFactor * _viewportScale;
+				font = (title ? _titleSystem : _system).GetFont(pixels);
 				fonts[key] = font;
+				RememberSize(title ? "title" : "game", pixels);
 			}
 			return font;
 		}
@@ -275,8 +279,10 @@ namespace OpenFF.Client
 			string cacheKey = Style.Scale == 1f ? key : key + "@" + Style.Scale;
 			if (!_styled.TryGetValue((cacheKey, size), out DynamicSpriteFont font))
 			{
-				font = system.GetFont(size * Style.Scale * SizeFactor * _viewportScale);
+				float pixels = size * Style.Scale * SizeFactor * _viewportScale;
+				font = system.GetFont(pixels);
 				_styled[(cacheKey, size)] = font;
+				RememberSize(key, pixels);
 			}
 			return (font, Style.Bold && !bold, Style.Italic && !italic);
 		}
@@ -331,11 +337,13 @@ namespace OpenFF.Client
 			try
 			{
 				if (!File.Exists(key)) { _missing.Add(key); Log.Write(LogChannel.General, "text: no face " + key); return null; }
+				long began = System.Diagnostics.Stopwatch.GetTimestamp();
 				system = NewSystem();
 				system.AddFont(ReadFace(key));
 				foreach (string fallback in _loaded) system.AddFont(ReadFace(fallback));
 				_faces[key] = system;
-				Log.Write(LogChannel.General, "text: face " + Path.GetFileName(key) + " for a menu's style");
+				Log.Write(LogChannel.General, "text: face " + Path.GetFileName(key) + " for a menu's style (" + ((System.Diagnostics.Stopwatch.GetTimestamp() - began) * 1000 / System.Diagnostics.Stopwatch.Frequency) + " ms)");
+				RememberFace(key);
 				return system;
 			}
 			catch (Exception ex)
@@ -344,6 +352,70 @@ namespace OpenFF.Client
 				Log.Write(LogChannel.General, "text: face " + key + " could not be loaded: " + ex.Message);
 				return null;
 			}
+		}
+
+		// The menu faces used on earlier runs, loaded at the start (behind the logos) so the first menu to use one does not stop the game to load it.
+		private static string FacesUsedFile => Path.Combine(AppContext.BaseDirectory, "faces-used.txt");
+
+		private static void RememberFace(string key)
+		{
+			try
+			{
+				string[] known = File.Exists(FacesUsedFile) ? File.ReadAllLines(FacesUsedFile) : new string[0];
+				if (!known.Contains(key)) File.AppendAllLines(FacesUsedFile, new[] { key });
+			}
+			catch (Exception) { }
+		}
+
+		// The sizes of lettering used on earlier runs, with their letters made at the start: the first draw of a size makes each letter's picture, and a menu's first open did that for all of its text at once.
+		private static string SizesUsedFile => Path.Combine(AppContext.BaseDirectory, "font-sizes.txt");
+		private static readonly HashSet<string> _sizesSeen = new HashSet<string>(StringComparer.Ordinal);
+
+		private static void RememberSize(string key, float pixels)
+		{
+			try
+			{
+				string line = key + "\t" + pixels.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+				if (_sizesSeen.Add(line)) File.AppendAllLines(SizesUsedFile, new[] { line });
+			}
+			catch (Exception) { }
+		}
+
+		private static void PrewarmSizes()
+		{
+			try
+			{
+				if (!File.Exists(SizesUsedFile)) return;
+				long began = System.Diagnostics.Stopwatch.GetTimestamp();
+				string letters = new string(Enumerable.Range(32, 95).Select(c => (char)c).ToArray());
+				int count = 0;
+				foreach (string line in File.ReadAllLines(SizesUsedFile).Distinct().Take(40))
+				{
+					string[] parts = line.Split('\t');
+					if (parts.Length != 2 || !float.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float pixels)) continue;
+					_sizesSeen.Add(line);
+					FontSystem system = parts[0] == "game" ? _system : parts[0] == "title" ? _titleSystem : Face(parts[0]);
+					if (system == null) continue;
+					system.GetFont(pixels).MeasureString(letters);
+					count++;
+				}
+				if (count > 0) Log.Write(LogChannel.General, "text: " + count + " size(s) of lettering made early (" + ((System.Diagnostics.Stopwatch.GetTimestamp() - began) * 1000 / System.Diagnostics.Stopwatch.Frequency) + " ms)");
+			}
+			catch (Exception ex) { Log.Write(LogChannel.General, "text: sizes early: " + ex.Message); }
+		}
+
+		private static void PrewarmFaces()
+		{
+			try
+			{
+				if (!File.Exists(FacesUsedFile)) return;
+				long began = System.Diagnostics.Stopwatch.GetTimestamp();
+				int count = 0;
+				foreach (string key in File.ReadAllLines(FacesUsedFile))
+					if (key.Length > 0 && File.Exists(key) && Face(key) != null) count++;
+				if (count > 0) Log.Write(LogChannel.General, "text: " + count + " menu face(s) loaded early (" + ((System.Diagnostics.Stopwatch.GetTimestamp() - began) * 1000 / System.Diagnostics.Stopwatch.Frequency) + " ms)");
+			}
+			catch (Exception) { }
 		}
 
 		// Windows' faces by family name: the file and its bold, italic and bold italic.
@@ -415,6 +487,18 @@ namespace OpenFF.Client
 			{
 				return;
 			}
+			if (!_menusWarmed && batch.GraphicsDevice != null)
+			{
+				// The menus' pictures (frame, panel, hand...) are loaded the first time a menu opens, which stopped the game for half a second: load them with the first text instead.
+				_menusWarmed = true;
+				try
+				{
+					long began = System.Diagnostics.Stopwatch.GetTimestamp();
+					UiTheme.Ensure(batch.GraphicsDevice);
+					Log.Write(LogChannel.General, "ui: menu pictures loaded early (" + ((System.Diagnostics.Stopwatch.GetTimestamp() - began) * 1000 / System.Diagnostics.Stopwatch.Frequency) + " ms)");
+				}
+				catch (Exception ex) { Log.Write(LogChannel.General, "ui: menu pictures early: " + ex.Message); }
+			}
 			Vector2 drawScale = new Vector2(scale.X / _viewportScale, scale.Y / _viewportScale);
 			// The atlas glyphs sat a little below the line's top; keep text where it was.
 			Vector2 position = new Vector2(x, y - size * 0.1f);
@@ -475,7 +559,18 @@ namespace OpenFF.Client
 		/// and the font library takes the first of a collection; a file named like <c>msgothic#1.ttc</c> takes face 1 of it instead
 		/// (counting from 0) - cut out of the collection as a stand-alone font. The log's "text:" lines say which face was loaded.
 		/// </summary>
+		// A face's bytes, read once: a new menu face starts from the game's faces again, and reading them from the phone's storage each time was most of its half-second.
+		private static readonly Dictionary<string, byte[]> _bytes = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
+
 		private static byte[] ReadFace(string file)
+		{
+			if (_bytes.TryGetValue(file, out byte[] known)) return known;
+			byte[] read = ReadFaceFile(file);
+			_bytes[file] = read;
+			return read;
+		}
+
+		private static byte[] ReadFaceFile(string file)
 		{
 			byte[] data = File.ReadAllBytes(file);
 			if (!file.EndsWith(".ttc", StringComparison.OrdinalIgnoreCase)) return data;

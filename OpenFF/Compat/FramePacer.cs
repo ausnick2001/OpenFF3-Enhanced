@@ -161,6 +161,9 @@ namespace OpenFF.Client
 					_refreshHz = hz;
 					if (!PresentPlan.Believable(hz)) Log.Write(LogChannel.General, "pacing: the display's refresh read as " + hz.ToString("0.###", CultureInfo.InvariantCulture) + " Hz, which no display has; taken as not known");
 				}
+#if ANDROID
+				if (hz <= 0 && _refreshHz > 0 && DisplayTiming.AndroidRefresh != null) { _refreshHz = 0; _fallback = 0; }   // the screen went to a mode the setting does not follow: the clock paces again
+#endif
 				if (_mostSwap > 1 && !DisplayTiming.CanSetSwapInterval) _mostSwap = 1;
 			}
 			if (vsync != _vsyncIn || fps != _fpsIn)

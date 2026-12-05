@@ -64,8 +64,12 @@ namespace OpenFF.Client
 		}
 
 		// OpenFF: on a window wider than 16:9 this screen is drawn in the centred 16:9 frame (WideScreen), as it always was on 16:9.
+		/// <summary>The second screen's picture draws the lines itself (BattleMirror): the screen's own pass leaves them out.</summary>
+		public static void DrawForSecondScreen() => _instance?.Draw(null);
+
 		public override void Draw(GameTime gameTime)
 		{
+			if (FrameCapture.SecondScreenHides) return;
 			var framed = WideScreen.EnterFrame(GraphicsDevice);
 			try { DrawInFrame(gameTime); }
 			finally { WideScreen.Leave(GraphicsDevice, framed); }

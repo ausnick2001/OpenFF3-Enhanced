@@ -19,6 +19,9 @@ namespace OpenFF.Client
 		public static readonly string[] SchemeNames = { "Forest", "Emerald", "Mint", "Lime", "Teal", "Jade" };
 		private static readonly byte[][] SchemeFull = { new byte[] { 3, 19, 8 }, new byte[] { 2, 22, 10 }, new byte[] { 4, 25, 19 }, new byte[] { 12, 25, 5 }, new byte[] { 2, 22, 20 }, new byte[] { 1, 21, 13 } };
 		private static readonly byte[][] SchemeWell = { new byte[] { 8, 24, 12 }, new byte[] { 10, 26, 14 }, new byte[] { 16, 29, 23 }, new byte[] { 22, 28, 9 }, new byte[] { 11, 27, 25 }, new byte[] { 8, 26, 18 } };
+		/// <summary>The current scheme's colours (5-bit r, g, b): at full health, and while well.</summary>
+		public static int[] FullColour => Array.ConvertAll(SchemeFull[Scheme], x => (int)x);
+		public static int[] WellColour => Array.ConvertAll(SchemeWell[Scheme], x => (int)x);
 		public static int Scheme => Math.Clamp(Qol.S.HealthBarColours, 0, SchemeNames.Length - 1);
 
 		/// <summary>Under Full row the hero whose turn it is is outlined in gold; the other styles keep the gold band.</summary>

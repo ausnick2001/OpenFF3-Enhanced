@@ -91,9 +91,26 @@ namespace OpenFF.Client
 		/// <summary>Where the last refresh came from, for the log: "SDL" or "display configuration".</summary>
 		public static string Source => _source;
 
+#if ANDROID
+		/// <summary>Android's own answer (the screen's current refresh), set by MainActivity: there is no SDL there to ask.</summary>
+		public static Func<double> AndroidRefresh;
+#endif
+
 		/// <summary>The refresh of the display the window (MonoGame's Window.Handle, an SDL window) is on, in Hz; 0 when it cannot be told.</summary>
 		public static double RefreshHz(IntPtr window)
 		{
+#if ANDROID
+			if (AndroidRefresh != null)
+			{
+				// A swap interval cannot be set on Android, so a frame is held one refresh. That is the rate asked for on a 60 Hz screen, and
+				// the rate of "max" on any; on a faster screen with "60" the refresh is left unknown, the clock pacing it as it always did.
+				double hz = 0;
+				try { hz = AndroidRefresh(); } catch (Exception) { }
+				string fps = DisplaySettings.Current?.Fps ?? "60";
+				_source = "Android display";
+				return hz > 0 && (fps == "max" || hz <= 62) ? hz : 0;
+			}
+#endif
 			if (window == IntPtr.Zero || !Sdl() || _getWindowDisplayIndex == null || _getCurrentDisplayMode == null) return 0;
 			try
 			{

@@ -255,8 +255,26 @@ internal static partial class GlobalScope
 				}
 			}
 
+			private readonly bool[] dim_ = new bool[8];
+
+			/// <summary>PORT: row i's text as the list shows it (the second screen's own list), or null while the row has none.</summary>
+			public string commandText(int i)
+			{
+				try
+				{
+					if (i < 0 || i >= 8 || messageId_[i] < 0) return null;
+					dgs.DGSMessage m = dgs.msg.CMessageSys.getInstance().Main().Message(messageId_[i]);
+					return m == null ? null : (m.getStringBuffer() ?? m.getString());
+				}
+				catch (System.Exception) { return null; }
+			}
+
+			/// <summary>PORT: whether row i is shown greyed (a command the hero cannot use now).</summary>
+			public bool commandDimmed(int i) => i >= 0 && i < 8 && dim_[i];
+
 			public void setMessageColor(int i, int color)
 			{
+				if (i >= 0 && i < 8) dim_[i] = color != 0;
 				dgs.DGSMessage dGSMessage = dgs.msg.CMessageSys.getInstance().Main().Message(messageId_[i]);
 				if (color == 0)
 				{

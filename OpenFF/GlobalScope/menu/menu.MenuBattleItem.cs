@@ -345,6 +345,8 @@ internal static partial class GlobalScope
 						CreateWeaponDummyCursor();
 						ChangeConnectFocuseToItemList();
 						MenuManager.getSingleton().SetImposibleScrollFlag(val: false);
+						MBBattleEquip.SecondNextAttack = null;
+						MBBattleEquip.SecondNextDefense = null;
 						w_LocalType = ITEM_SELECT_STATE.W_LOCAL_DECIDE;
 					}
 					break;
@@ -562,6 +564,33 @@ internal static partial class GlobalScope
 			public USING_ITEM_TYPE usingItemType()
 			{
 				return u_LocalType;
+			}
+
+			/// <summary>PORT: the hand the cursor is on in the hands screens (0 right, 1 left), or -1.</summary>
+			public int SecondScreenHand()
+			{
+				Medget focuseMedget = MenuManager.getSingleton().getFocuseMedget();
+				if (focuseMedget == null)
+				{
+					return -1;
+				}
+				string text = focuseMedget._id();
+				if (Medget.IdEquals(text, "one"))
+				{
+					return 0;
+				}
+				if (Medget.IdEquals(text, "two"))
+				{
+					return 1;
+				}
+				int num = focuseMedget.myTag();
+				return (num == 0 || num == 1) ? num : (-1);
+			}
+
+			/// <summary>PORT: the hand being changed while the equipment list is open.</summary>
+			public int SecondScreenChosenHand()
+			{
+				return prevHandType;
 			}
 
 			public ITEM_SELECT_STATE localType()

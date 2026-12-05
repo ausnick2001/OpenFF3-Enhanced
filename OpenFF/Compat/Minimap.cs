@@ -148,7 +148,12 @@ namespace OpenFF.Client
 				SyncSee();
 				Explore(px, py, pz);
 				Rebuild();
+#if ANDROID
+				// With the second screen up the map is drawn there, by its own window, at the screen's rate: the game only says where the party is.
+				if (DualScreenSpike.TakesMinimap) SendToWindow(px, pz); else Paint(px, pz);
+#else
 				Paint(px, pz);
+#endif
 			}
 			catch (Exception ex)
 			{
@@ -166,6 +171,9 @@ namespace OpenFF.Client
 			_startX = CellOf(px); _startZ = CellOf(pz);
 			_minX = _maxX = _startX; _minZ = _maxZ = _startZ;
 			_tex?.Dispose(); _tex = null; _pix = null; _grid = null;
+#if ANDROID
+			_stageId++; _floorRef = null;
+#endif
 			_realloc = true; _needFull = true; _pending.Clear(); _dirty = true;
 		}
 
@@ -788,6 +796,9 @@ namespace OpenFF.Client
 					_tex.Dispose();
 					_tex = new Texture2D(GraphicsDevice, _w, _h);
 					_tex.SetData(_pix);
+#if ANDROID
+				_floorVersion++;
+#endif
 					_dx1 = -1;
 					foreach ((int pcx, int pcz) in _pending)
 						for (int dz = -1; dz <= 1; dz++)
@@ -805,6 +816,9 @@ namespace OpenFF.Client
 				_tex?.Dispose();
 				_tex = new Texture2D(GraphicsDevice, _w, _h);
 				_tex.SetData(_pix);
+#if ANDROID
+				_floorVersion++;
+#endif
 				_needFull = false;
 				_realloc = false; _dx1 = -1; _lastSet = _frame; _exitsDirty = true;
 				return;
@@ -812,13 +826,22 @@ namespace OpenFF.Client
 			if (_dx1 >= _dx0 && _frame - _lastSet >= 3)
 			{
 				int rw = _dx1 - _dx0 + 1, rh = _dy1 - _dy0 + 1;
-				if (rw * rh >= _w * _h / 2) _tex.SetData(_pix);
+				if (rw * rh >= _w * _h / 2)
+				{
+					_tex.SetData(_pix);
+#if ANDROID
+					_floorVersion++;
+#endif
+				}
 				else
 				{
 					// Only the rows that changed go to the card.
 					Color[] part = new Color[rw * rh];
 					for (int y = 0; y < rh; y++) Array.Copy(_pix, (_dy0 + y) * _w + _dx0, part, y * rw, rw);
 					_tex.SetData(0, new Rectangle(_dx0, _dy0, rw, rh), part, 0, part.Length);
+#if ANDROID
+					_floorVersion++;
+#endif
 				}
 				_dx1 = -1; _lastSet = _frame;
 			}
@@ -1110,6 +1133,21 @@ namespace OpenFF.Client
 			return tex;
 		}
 
+		/// <summary>The chest icon: the game's own chest picture (Data/ui/minimap-chest.png), shrunk; the drawn one if that file is missing.</summary>
+		private static Texture2D LoadChest(GraphicsDevice device)
+		{
+			try
+			{
+				string path = System.IO.Path.Combine(AppContext.BaseDirectory, "Data", "ui", "minimap-chest.png");
+				if (System.IO.File.Exists(path))
+				{
+					using (System.IO.FileStream stream = System.IO.File.OpenRead(path)) return Texture2D.FromStream(device, stream);
+				}
+			}
+			catch (Exception) { }
+			return MakeChest(device);
+		}
+
 		/// <summary>A small chest: a red lid, a silver band, a blue base and a gold lock, as the game's chests look.</summary>
 		private static Texture2D MakeChest(GraphicsDevice device)
 		{
@@ -1148,13 +1186,84 @@ namespace OpenFF.Client
 
 		// ---- drawing ----
 
-		private void Paint(int px, int pz)
+#if ANDROID
+		// The second screen: its window draws the map itself (Android's canvas, at the screen's rate). The game hands it the floor picture
+		// when that changes, the three small icons once, and each frame where the party is and which way things point.
+		private int _floorVersion, _stageId;
+		private bool _iconsSent;
+		private DualScreenSpike.FloorRef _floorRef;
+		private float _sentPx = float.NaN, _sentPz, _sentFx, _sentFz, _sentHx, _sentHz, _sentZoom;
+		private int _sentChests = -1, _sentExits = -1, _sentVersion = -1;
+		private bool _sentSolid;
+
+		private static byte[] PixelBytes(Texture2D t) { byte[] b = new byte[t.Width * t.Height * 4]; t.GetData(b); return b; }
+
+		private void SendToWindow(int px, int pz)
+		{
+			if (_tex == null || _pix == null) return;
+			if (_exitsDirty && _frame - _exitsAt >= 20) FindExits();
+			if (!_iconsSent)
+			{
+				if (_arrow == null || _arrow.IsDisposed) _arrow = MakeArrow(GraphicsDevice);
+				if (_chest == null || _chest.IsDisposed) _chest = LoadChest(GraphicsDevice);
+				if (_door == null || _door.IsDisposed) _door = MakeDoor(GraphicsDevice);
+				DualScreenSpike.SetIcons(PixelBytes(_arrow), _arrow.Width, _arrow.Height, PixelBytes(_door), _door.Width, _door.Height, PixelBytes(_chest), _chest.Width, _chest.Height);
+				_iconsSent = true;
+			}
+			// The camera's way on the ground, as Paint works it out.
+			float fx = (GlobalScope.NNS_G3dGlb.camTarget.x - GlobalScope.NNS_G3dGlb.camPos.x) / 4096f;
+			float fz = (GlobalScope.NNS_G3dGlb.camTarget.z - GlobalScope.NNS_G3dGlb.camPos.z) / 4096f;
+			float len = (float)Math.Sqrt(fx * fx + fz * fz);
+			if (len < 1e-4f) { fx = 0; fz = -1; } else { fx /= len; fz /= len; }
+			if (GlobalScope.stg.MirrorZ) fz = -fz;
+			if (!Qol.MinimapRotate)
+			{
+				if (!_haveFixed) { _fixedX = fx; _fixedZ = fz; _haveFixed = true; }
+				fx = _fixedX; fz = _fixedZ;
+			}
+			float[] chests = Array.Empty<float>();
+			if (Qol.MinimapChests)
+			{
+				List<float> list = new List<float>();
+				GlobalScope.pl.CPlayerManager players = GlobalScope.wld.CBaseSystem.Current.PlayerMng();
+				for (int i = 0; i < (int)GlobalScope.pl.MAP_OBJECT_NUM; i++)
+				{
+					GlobalScope.map.CMapObject o = players.MapObject(i);
+					if (o == null || o.getCharacterId() == -1) continue;
+					if (o.MapObjType() != GlobalScope.map.MAP_OBJECT_TYPE.TREASURE_BOX) continue;
+					if (GlobalScope.FlagManager.singleton().get(o.getFlagGroup(), o.getFlagIndex()) != 0) continue;   // opened
+					_pos.copy(o.getPosition());
+					GlobalScope.MTX_MultVec43(_pos, _inv, _local);
+					list.Add(_local.x / (float)CellFx); list.Add(_local.z / (float)CellFx);
+				}
+				chests = list.ToArray();
+			}
+			float[] exits = new float[_exits.Count * 2];
+			for (int e = 0; e < _exits.Count; e++) { exits[e * 2] = _exits[e].X; exits[e * 2 + 1] = _exits[e].Y; }
+			float zoom = Zooms[Math.Clamp(Qol.MinimapZoom, 0, Zooms.Length - 1)];
+			bool solid = Qol.MinimapOpaque;
+			if (_floorRef == null || _floorRef.Version != _floorVersion || _floorRef.Pix != _pix)
+				_floorRef = new DualScreenSpike.FloorRef { Pix = _pix, W = _w, H = _h, Ox = _ox, Oz = _oz, Version = _floorVersion, StageId = _stageId };
+			DualScreenSpike.MapFrame frame = new DualScreenSpike.MapFrame
+			{
+				PartyX = px / (float)CellFx, PartyZ = pz / (float)CellFx, Fx = fx, Fz = fz, FaceX = _faceX, FaceZ = _faceZ,
+				Zoom = zoom, Solid = solid, Exits = exits, Chests = chests, StageId = _stageId, TexPerCell = S,
+			};
+			bool changed = float.IsNaN(_sentPx) || px != _sentPx || pz != _sentPz || fx != _sentFx || fz != _sentFz || _faceX != _sentHx || _faceZ != _sentHz
+				|| zoom != _sentZoom || solid != _sentSolid || chests.Length != _sentChests || exits.Length != _sentExits || _floorVersion != _sentVersion;
+			_sentPx = px; _sentPz = pz; _sentFx = fx; _sentFz = fz; _sentHx = _faceX; _sentHz = _faceZ; _sentZoom = zoom; _sentSolid = solid;
+			_sentChests = chests.Length; _sentExits = exits.Length; _sentVersion = _floorVersion;
+			DualScreenSpike.ShowMap(frame, _floorRef, changed);
+		}
+#endif
+
+		private void Paint(int px, int pz, bool whole = false)
 		{
 			if (_tex == null) return;
 			if (_batch == null) _batch = new SpriteBatch(GraphicsDevice);
 			if (_pixel == null || _pixel.IsDisposed) { _pixel = new Texture2D(GraphicsDevice, 1, 1); _pixel.SetData(new[] { Color.White }); }
 			if (_arrow == null || _arrow.IsDisposed) _arrow = MakeArrow(GraphicsDevice);
-			if (_chest == null || _chest.IsDisposed) _chest = MakeChest(GraphicsDevice);
+			if (_chest == null || _chest.IsDisposed) _chest = LoadChest(GraphicsDevice);
 			if (_door == null || _door.IsDisposed) _door = MakeDoor(GraphicsDevice);
 			if (_exitsDirty && _frame - _exitsAt >= 20) FindExits();
 
@@ -1162,6 +1271,7 @@ namespace OpenFF.Client
 			int size = Math.Max(96, (int)(view.Height * Sizes[Math.Clamp(Qol.MinimapSize, 0, 2)]));
 			int margin = Math.Max(8, (int)(view.Height * 0.03f));
 			Rectangle box = new Rectangle(view.Width - size - margin, margin, size, size);
+			if (whole) { box = new Rectangle(0, 0, view.Width, view.Height); size = Math.Min(view.Width, view.Height); }   // the second screen: the whole picture
 			float scale = view.Height * 0.00315f * Zooms[Math.Clamp(Qol.MinimapZoom, 0, Zooms.Length - 1)];   // pixels a cell: the zoom, not the size, says how much of the floor shows
 
 			// The camera's way on the ground, in the map's space: where the map's up is when it turns.
@@ -1193,7 +1303,7 @@ namespace OpenFF.Client
 			// The stairs are a picture, smoothed; the chests are small drawn icons, so they are drawn crisp.
 			PaintStairs(centre, scale, px, pz, fx, fz, box, size);
 			_batch.End();
-			_batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp, null, Scissor);
+			_batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, null, Scissor);
 			if (Qol.MinimapChests) PaintChests(centre, scale, px, pz, fx, fz, box, size);
 			_batch.End();
 			_batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, null, Scissor);
@@ -1205,10 +1315,12 @@ namespace OpenFF.Client
 			_batch.Draw(_arrow, centre, null, Color.White, turn, new Vector2(ArrowSize / 2f, ArrowSize / 2f), arrow / ArrowSize, SpriteEffects.None, 0f);
 			// The frame.
 			Color edge = new Color(235, 235, 245, 220);
-			_batch.Draw(_pixel, new Rectangle(box.X, box.Y, box.Width, 2), edge);
-			_batch.Draw(_pixel, new Rectangle(box.X, box.Bottom - 2, box.Width, 2), edge);
-			_batch.Draw(_pixel, new Rectangle(box.X, box.Y, 2, box.Height), edge);
-			_batch.Draw(_pixel, new Rectangle(box.Right - 2, box.Y, 2, box.Height), edge);
+			// Thin on the top screen's small box; on the whole second screen it is a proper border, inside the edge.
+			int line = whole ? Math.Max(6, (int)Math.Round(size * 0.012f)) : 2;
+			_batch.Draw(_pixel, new Rectangle(box.X, box.Y, box.Width, line), edge);
+			_batch.Draw(_pixel, new Rectangle(box.X, box.Bottom - line, box.Width, line), edge);
+			_batch.Draw(_pixel, new Rectangle(box.X, box.Y, line, box.Height), edge);
+			_batch.Draw(_pixel, new Rectangle(box.Right - line, box.Y, line, box.Height), edge);
 			_batch.End();
 			GraphicsDevice.ScissorRectangle = oldScissor;
 		}
@@ -1243,9 +1355,9 @@ namespace OpenFF.Client
 				float u = ox * (-fz) + oz * fx, v = ox * fx + oz * fz;
 				Vector2 at = centre + new Vector2(u * scale, -v * scale);
 				if (at.X < box.X + 3 || at.X > box.Right - 3 || at.Y < box.Y + 3 || at.Y > box.Bottom - 3) continue;
-				// A whole number of pixels a texel, so the little picture stays sharp.
-				int texel = Math.Max(1, (int)Math.Round(size * 0.075f / ChestW));
-				_batch.Draw(_chest, new Vector2((float)Math.Round(at.X), (float)Math.Round(at.Y)), null, Color.White, 0f, new Vector2(ChestW / 2f, ChestH / 2f), texel, SpriteEffects.None, 0f);
+				// The picture shrunk to about 7.5% of the map's size, at least 14 pixels wide.
+				float shrink = Math.Max(14f, size * 0.075f) / _chest.Width;
+				_batch.Draw(_chest, new Vector2((float)Math.Round(at.X), (float)Math.Round(at.Y)), null, Color.White, 0f, new Vector2(_chest.Width / 2f, _chest.Height / 2f), shrink, SpriteEffects.None, 0f);
 			}
 		}
 	}

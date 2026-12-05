@@ -44,6 +44,8 @@ namespace OpenFF.Client
 		/// <summary>The keyboard's keys, DS button -> the keys that are it (names as MonoGame's Keys: Z, Space, Enter, LeftShift...); set on the menu's Keyboard configuration page (KeyBindings). Esc stays the client's menu whatever is set.</summary>
 		[JsonPropertyName("keys")] public System.Collections.Generic.Dictionary<string, string[]> KeyBinds { get; set; } = KeyBindings.Normalise(null);
 		/// <summary>Which glyphs the client's screens show for the pad's buttons: "auto" (by the pad's name), "ps" or "xbox".</summary>
+		/// <summary>Android, a device with two screens: "auto" (the second screen when the device has one), "single" (never) or "dual" (any second display, a TV too). Settings > Second screen.</summary>
+		[JsonPropertyName("dualScreen")] public string DualScreen { get; set; } = "auto";
 		[JsonPropertyName("padStyle")] public string PadStyle { get; set; } = "auto";   // auto | ps | xbox | switch | keyboard (Settings > Button icons)
 		/// <summary>Quality of life, as the Pixel Remaster's boosters (Qol): the game's speed, random encounters, EXP and job EXP, saving anywhere, the job change's adjustment period, the indicator.</summary>
 		[JsonPropertyName("qol")] public QolSettings Qol { get; set; } = new QolSettings();
@@ -173,6 +175,8 @@ namespace OpenFF.Client
 			[JsonPropertyName("indicator")] public bool Indicator { get; set; }
 			/// <summary>With the indicator on: show only the speed and the encounter rate (when they are not x1), not every setting.</summary>
 			[JsonPropertyName("indicatorSimple")] public bool IndicatorSimple { get; set; }
+			/// <summary>The performance display in the corner: 0 off, 1 basic (frames a second, frame time), 2 full (adds the slowest frames, processor, graphics chip where readable, memory).</summary>
+			[JsonPropertyName("perfDisplay")] public int PerfDisplay { get; set; }
 		}
 
 		/// <summary>Whether a pad button, by its name in the map, is held in a pad state. Unknown names and "none" are never held.</summary>

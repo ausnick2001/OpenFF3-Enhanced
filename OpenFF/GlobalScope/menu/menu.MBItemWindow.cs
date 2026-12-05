@@ -63,6 +63,59 @@ internal static partial class GlobalScope
 
 			private itm.PossessionItem[] pBox = new itm.PossessionItem[384];
 
+			/// <summary>PORT: the list built last and the pattern it was built for (the second screen draws the game's own list, in the game's own order).</summary>
+			public static MBItemWindow SecondScreenList;
+
+			public int SecondScreenPattern = -1;
+
+			/// <summary>PORT: the small-icon sheet's cell for an item, as the list draws it beside the name.</summary>
+			public static int SecondScreenIcon(int itemId)
+			{
+				itm.ItemBaseParameter itemBaseParameter = itm.ItemManager.instance().itemParameter((short)itemId);
+				if (itemBaseParameter == null)
+				{
+					return -1;
+				}
+				short num = itemBaseParameter.system();
+				switch (itm.ItemManager.instance().itemCategory((short)itemId))
+				{
+				case itm.CATEGORY.CATEGORY_WEAPON:
+					return convertIDXWeaponSysToIcon(num);
+				case itm.CATEGORY.CATEGORY_PROTECTION:
+					return convertIDXProtectionSysToIcon(num);
+				case itm.CATEGORY.CATEGORY_MAGIC:
+					return convertIDXMagicSysToIcon(num);
+				default:
+					return 45;
+				}
+			}
+
+			public static bool SecondScreenItems(int pattern, out int[] ids, out int[] counts)
+			{
+				ids = null;
+				counts = null;
+				MBItemWindow mBItemWindow = SecondScreenList;
+				if (mBItemWindow == null || mBItemWindow.SecondScreenPattern != pattern)
+				{
+					return false;
+				}
+				System.Collections.Generic.List<int> list = new System.Collections.Generic.List<int>();
+				System.Collections.Generic.List<int> list2 = new System.Collections.Generic.List<int>();
+				for (int i = 0; i < 384; i++)
+				{
+					itm.PossessionItem possessionItem = mBItemWindow.pBox[i];
+					if (possessionItem == null || possessionItem.itemId() <= 0 || possessionItem.itemNumber() <= 0)
+					{
+						break;
+					}
+					list.Add(possessionItem.itemId());
+					list2.Add(possessionItem.itemNumber());
+				}
+				ids = list.ToArray();
+				counts = list2.ToArray();
+				return true;
+			}
+
 			private itm.PossessionItem[] buffer_ = new itm.PossessionItem[384];
 
 			private int l_width_num;
@@ -1372,6 +1425,8 @@ internal static partial class GlobalScope
 
 			public void SetTargetItemList()
 			{
+				SecondScreenList = this;
+				SecondScreenPattern = MenuManager.getSingleton().GetItemListPatern();
 				int num = 0;
 				int num2 = 0;
 				int num3 = 0;

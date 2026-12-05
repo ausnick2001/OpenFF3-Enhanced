@@ -986,6 +986,8 @@ internal static partial class GlobalScope
 				setUpMapParameter();
 				// PORT: the map's music, known from here on, decoded ahead while the map loads (MapSound.prefetch).
 				MapSound.prefetch(this);
+				// PORT: the stage's HD pictures decoded on a worker while it loads.
+				OpenFF.Client.TextureOverrides.Prefetch(sceneMng.getStage());
 				OpenFF.Client.Ff4Exits.Load(sceneMng.getStage());
 				setUpPcParameter();
 				setUpNpcParameter();

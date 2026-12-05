@@ -187,6 +187,19 @@ internal static partial class GlobalScope
 				return helpWindow_.GetState() != sys2d.Window.WINDOW_STATE.wsCLOSED;
 			}
 
+			/// <summary>PORT: the words the bar shows now (the second screen draws them itself), or null while it shows none.</summary>
+			public string currentText()
+			{
+				try
+				{
+					if (!isCreate_ || messageManagerId_ < 0) return null;
+					dgs.DGSMessage m = dgs.msg.CMessageSys.getInstance().Main().Message(messageManagerId_);
+					string t = m == null ? null : (m.getStringBuffer() ?? m.getString());
+					return string.IsNullOrWhiteSpace(t) ? null : t;
+				}
+				catch (Exception) { return null; }
+			}
+
 			public bool isCreate()
 			{
 				return isCreate_;

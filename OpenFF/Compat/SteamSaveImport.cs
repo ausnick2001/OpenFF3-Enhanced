@@ -14,6 +14,7 @@ namespace OpenFF.Client
 	{
 		private const int SteamStride = 15168, OurStride = 13856, OurData = 13842, OurQuickData = 13846, Composit = 13254;
 		private const int HeroSteam = 760, HeroOurs = 1296;
+		private const int SteamVehicles = 9152, OurVehicles = 10381;   // where the vehicle records start: in a Steam slot (slot offset) and in ours (composit offset)
 
 		// Where our packed tail (the world data and the flag memory from byte 9807 of the composit) has its Steam padding: the offsets of
 		// ours at which the Steam copy has extra bytes. After the last one the two are a fixed distance apart.
@@ -124,6 +125,12 @@ namespace OpenFF.Client
 				int j = TailSource(i) + 64;
 				if (j >= 0 && j < s.Length) o[i] = s[j];
 			}
+			// The vehicles: eight records of position, rotation, field and can-board, which the Steam game keeps in 28 bytes each and ours in 26, then
+			// the vehicle being ridden and the on-air flag. The gap table above cannot place each record's two padding bytes (the saves it was fitted
+			// on had every vehicle at its default, so any placement matched), which scattered a late-game save's vehicles (issue #18: the Invincible
+			// ended up hundreds of thousands of units off the map). These are copied record by record.
+			for (int v = 0; v < 8; v++) Array.Copy(s, SteamVehicles + 28 * v, o, OurVehicles + 26 * v, 26);
+			Array.Copy(s, SteamVehicles + 224, o, OurVehicles + 208, 5);
 			return o;
 		}
 

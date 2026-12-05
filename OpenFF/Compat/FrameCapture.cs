@@ -1164,6 +1164,11 @@ namespace OpenFF.Client
 		{
 			bool inText = false;
 			_device = device;
+#if ANDROID
+			SecondScreenHides = false;
+			_hide = BattleMirror.Wanted() && MirrorPass(device, graphics, t);   // what the second screen shows is not drawn here
+			SecondScreenHides = _hide;
+#endif
 			try
 			{
 				Replay(device, graphics, t, ref inText);
@@ -1176,6 +1181,7 @@ namespace OpenFF.Client
 			{
 				// A throw between the text's Begin and End would leave the batch open for everything drawn after.
 				if (inText && graphics != null) { try { graphics.DrawStringEnd(); } catch (Exception) { } }
+				_hide = false;
 				// The replay's viewports stop with it: the overlay, the mods' drawing and the next step start from the whole back buffer.
 				try { SetViewport(device, WholeOf(device)); } catch (Exception) { }
 			}
@@ -1210,12 +1216,13 @@ namespace OpenFF.Client
 				switch (r.Kind)
 				{
 					case Kind.Clear:
-						SetViewport(device, r.Full ? whole : r.Viewport);
+						if (_mirror) break;   // the second screen's picture is cleared once, by its pass
+						SetViewport(device, Port(r, whole));
 						NativeRenderer.Clear(device, r.Options, r.Colour, r.Depth, r.Stencil);
 						break;
 
 					case Kind.TextBegin:
-						SetViewport(device, r.Full ? whole : r.Viewport);
+						SetViewport(device, Port(r, whole));
 						if (graphics != null && !inText) { graphics.DrawStringStart(); inText = true; }
 						break;
 
@@ -1226,6 +1233,7 @@ namespace OpenFF.Client
 					case Kind.Text:
 					{
 						if (graphics == null || !inText) break;
+						if (_hide && TextInPanel(r.X, r.Y)) break;
 						float x = r.X, y = r.Y;
 						Color colour = r.Colour;
 						int f = partner == null ? -1 : partner[n];
@@ -1246,11 +1254,13 @@ namespace OpenFF.Client
 					}
 
 					case Kind.Draw:
+						if (_mirror ? r.Projection.M34 != 0f : _hide && InPanel(r, whole)) break;   // the second screen's picture is the 2D drawing only; the real frame leaves out what the second screen shows
 						ReplayDraw(device, whole, between, near, n, partner == null ? -1 : partner[n], fromPrev, t);
 						break;
 				}
 			}
 			if (inText && graphics != null) { graphics.DrawStringEnd(); inText = false; }
+			if (_mirror) return;
 			Blended = _blended;
 			Snapped = _snapped;
 			_window.Frames++;
@@ -1277,7 +1287,7 @@ namespace OpenFF.Client
 		{
 			ref Record r = ref near.Records[n];
 			if (r.Texture != null && r.Texture.IsDisposed) return;
-			SetViewport(device, r.Full ? whole : r.Viewport);
+			SetViewport(device, Port(r, whole));
 			VertexPositionColorTexture[] vertices = near.Arena;
 			int first = r.First;
 			Matrix world = r.World, projection = r.Projection;
@@ -1354,9 +1364,88 @@ namespace OpenFF.Client
 
 		// ---- the viewport
 
+		/// <summary>Set while the second screen's picture is drawn: the picture's whole, and how much smaller than the back buffer it is.</summary>
+		private static Viewport? _rtWhole;
+		private static float _rtScale = 1f;
+		private static bool _mirror, _hide;
+
+		/// <summary>The second screen shows the battle's menus this frame: the overlays that belong to them (the row lines, the auto battle hint) draw nothing on this screen.</summary>
+		internal static bool SecondScreenHides;
+
+#if ANDROID
+		/// <summary>Whether a 2D draw sits in the command list's panel or the party's (the middle of its vertices).</summary>
+		private static bool InPanel(in Record r, in Viewport whole)
+		{
+			if (r.Projection.M34 != 0f) return false;
+			Vector4 a = Vector4.Transform(new Vector4(r.Centre, 1f), r.World * r.Projection);
+			if (a.W <= 1e-5f || whole.Width <= 0 || whole.Height <= 0) return false;
+			Viewport v = r.Full ? whole : r.Viewport;
+			float u = (v.X + (a.X / a.W + 1f) * 0.5f * v.Width) / whole.Width;
+			float w = (v.Y + (1f - a.Y / a.W) * 0.5f * v.Height) / whole.Height;
+			return BattleMirror.InPanels(u, w);
+		}
+
+		/// <summary>Whether a text's place (800 by 480 text space) is in a panel.</summary>
+		private static bool TextInPanel(float x, float y) => BattleMirror.InPanels(x / 800f, (y + 6f) / 480f);
+#else
+		private static bool InPanel(in Record r, in Viewport whole) => false;
+		private static bool TextInPanel(float x, float y) => false;
+#endif
+
+		/// <summary>The viewport a record was drawn with, in the target now drawn to.</summary>
+		private static Viewport Port(in Record r, in Viewport whole)
+		{
+			if (r.Full) return whole;
+			if (!_mirror) return r.Viewport;
+			Viewport v = r.Viewport;
+			return new Viewport((int)(v.X * _rtScale), (int)(v.Y * _rtScale), Math.Max(1, (int)(v.Width * _rtScale)), Math.Max(1, (int)(v.Height * _rtScale)));
+		}
+
+#if ANDROID
+		/// <summary>The battle's 2D drawing into the second screen's picture, before the frame itself (a target switched after the back buffer holds drawing flickers it).</summary>
+		private static bool MirrorPass(GraphicsDevice device, GlobalScope.Graphics graphics, float t)
+		{
+			bool inText = false;
+			bool drawn = false;
+			try
+			{
+				RenderTarget2D rt = BattleMirror.Target(device);
+				_rtScale = rt.Width / (float)Math.Max(1, device.PresentationParameters.BackBufferWidth);
+				device.SetRenderTarget(rt);
+				_rtWhole = new Viewport(0, 0, rt.Width, rt.Height);
+				device.Viewport = _rtWhole.Value;
+				device.Clear(ClearOptions.Target | ClearOptions.DepthBuffer | ClearOptions.Stencil, BattleMirror.Back, 1f, 0);
+				_mirror = true;
+				Replay(device, graphics, t, ref inText);
+				_mirror = false;
+				device.Viewport = _rtWhole.Value;
+				// The overlays that sit on the menus are the screen's own components, drawn after the frame: drawn here for the picture.
+				ListLines.DrawForSecondScreen();
+				AutoBattleHint.DrawForSecondScreen();
+				drawn = true;
+			}
+			catch (Exception ex)
+			{
+				Log.First(LogChannel.General, "frame-mirror", 3, () => "frame: second screen pass failed: " + ex.GetType().Name + ": " + ex.Message);
+			}
+			finally
+			{
+				_mirror = false;
+				if (inText && graphics != null) { try { graphics.DrawStringEnd(); } catch (Exception) { } }
+				try { device.SetRenderTarget(null); } catch (Exception) { }
+				_rtWhole = null;
+				_rtScale = 1f;
+			}
+			if (!drawn) return false;
+			try { BattleMirror.Publish(); } catch (Exception ex) { Log.First(LogChannel.General, "frame-mirror-send", 3, () => "frame: second screen send failed: " + ex.GetType().Name + ": " + ex.Message); }
+			return true;
+		}
+#endif
+
 		/// <summary>The whole back buffer as it is now (a window resized since a step recorded is drawn at its new size).</summary>
 		private static Viewport WholeOf(GraphicsDevice device)
 		{
+			if (_rtWhole.HasValue) return _rtWhole.Value;
 			PresentationParameters pp = device.PresentationParameters;
 			return new Viewport(0, 0, pp.BackBufferWidth, pp.BackBufferHeight);
 		}

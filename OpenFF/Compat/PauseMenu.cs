@@ -57,8 +57,12 @@ namespace OpenFF.Client
 				// Nineteen rows (seventeen keys, Reset, Back): a tight step, the panel taller, so the rows and the note under them clear the hints.
 				case Page.Keymap: return new Layout(new Rectangle(142, 4, 516, 474), 70, 19, 17f, true);
 				// Fourteen rows (Keyboard configuration joined): a step of 24, so the note under them clears the hints.
+#if ANDROID
+				case Page.Settings: return new Layout(new Rectangle(142, 8, 516, 470), 72, 23f, 22f, true);   // fifteen rows: Second screen joined
+#else
 				case Page.Settings: return new Layout(new Rectangle(142, 8, 516, 470), 74, 24, 23f, true);
-				case Page.Qol: return new Layout(new Rectangle(142, 12, 516, 466), 74, 28, 25f, true);   // eleven rows: grown up so the note under them clears the hints
+#endif
+				case Page.Qol: return new Layout(new Rectangle(142, 12, 516, 466), 74, 26, 24f, true);   // twelve rows: the pitch drawn in a little so the note under them still clears the hints
 				default: return new Layout(new Rectangle(142, 50, 516, 414), 122, 31, 27, true);
 			}
 		}
@@ -412,6 +416,9 @@ namespace OpenFF.Client
 				case Page.Settings:
 					if (cancel) { _page = Page.Main; _selected = MainRow("settings"); DisplaySettings.Current.Save(); return; }
 					if ((up || downKey) && !_checking) _note = _selected == 9 ? "Requires restart. Save first!" : "";
+#if ANDROID
+					if ((up || downKey) && !_checking && _selected == 13) _note = "Auto uses a second screen if there is one. Dual also takes a TV";
+#endif
 					if (left || right || confirm) ChangeSetting(_selected, left ? -1 : 1, confirm);
 					CheckNote();
 					break;
@@ -475,7 +482,11 @@ namespace OpenFF.Client
 			switch (_page)
 			{
 				case Page.Main: return MainRows().Length;
+#if ANDROID
+				case Page.Settings: return 15;
+#else
 				case Page.Settings: return 14;
+#endif
 				case Page.Qol: return QolRows;
 				case Page.Map: return MapRows;
 				case Page.Text: return TextRows;
@@ -493,6 +504,19 @@ namespace OpenFF.Client
 		{
 			DisplaySettings s = DisplaySettings.Current;
 			GraphicsDeviceManager gdm = GlobalScope.m_Graphics?.GetGraphicsDeviceManager();
+#if ANDROID
+			if (row == 13)
+			{
+				string[] screens = { "auto", "single", "dual" };
+				int at = Array.IndexOf(screens, s.DualScreen); if (at < 0) at = 0;
+				s.DualScreen = screens[(at + by + screens.Length) % screens.Length];
+				s.Save();
+				DualScreenSpike.Apply();
+				_note = "";
+				return;
+			}
+			if (row == 14) row = 13;   // Back
+#endif
 			switch (row)
 			{
 				case 0:
@@ -859,8 +883,8 @@ namespace OpenFF.Client
 
 		// ---- quality of life ----
 
-		// Speed, Encounter rate, Battle EXP, Job EXP, Save anywhere, Job change adjustment, Turn-based battles, Critical hit flash, Indicator, Transition sounds, Back.
-		private const int QolRows = 11;
+		// Speed, Encounter rate, Battle EXP, Job EXP, Save anywhere, Job change adjustment, Turn-based battles, Critical hit flash, Indicator, Transition sounds, Performance overlay, Back.
+		private const int QolRows = 12;
 
 		/// <summary>One quality-of-life row turned: left/right go through its values, confirm forward (or back, on Back).</summary>
 		private void ChangeQol(int row, int by, bool confirm)
@@ -913,6 +937,10 @@ namespace OpenFF.Client
 					Qol.Changed("transition sounds " + (q.TransitionSounds ? "on" : "off"));
 					break;
 				case 10:
+					q.PerfDisplay = ((q.PerfDisplay + by) % 3 + 3) % 3;   // off, basic, full
+					Qol.Changed("performance overlay " + (q.PerfDisplay == 0 ? "off" : q.PerfDisplay == 1 ? "basic" : "full"));
+					break;
+				case 11:
 					if (confirm) { _page = Page.Main; _selected = MainRow("qol"); DisplaySettings.Current.Save(); }
 					return;
 			}
@@ -934,6 +962,7 @@ namespace OpenFF.Client
 				case 7: return "Off: no white screen flash when a hit is critical";
 				case 8: return "Text overlay in top-left corner indicating what features are on";
 				case 9: return "Off: silences the swoosh as an area loads and as the menu opens and closes";
+				case 10: return "";
 				default: return "";
 			}
 		}
@@ -1062,6 +1091,7 @@ namespace OpenFF.Client
 						case 7: icon = UiTheme.Icon.Quality; on = q.CriticalFlash; return Kind.Switch;
 						case 8: icon = UiTheme.Icon.Indicator; return Kind.Stepper;
 						case 9: icon = UiTheme.Icon.Quality; on = q.TransitionSounds; return Kind.Switch;
+						case 10: icon = UiTheme.Icon.Indicator; return Kind.Stepper;
 						default: icon = UiTheme.Icon.Back; return Kind.None;
 					}
 				}
@@ -1119,6 +1149,10 @@ namespace OpenFF.Client
 					}
 				}
 				case Page.Settings:
+#if ANDROID
+					if (row == 13) { icon = UiTheme.Icon.Window; return Kind.Stepper; }
+					if (row == 14) row = 13;   // Back
+#endif
 					switch (row)
 					{
 						case 0: icon = UiTheme.Icon.Window; return Kind.Stepper;
@@ -1486,6 +1520,7 @@ namespace OpenFF.Client
 						case 7: label = "Critical hit flash"; value = q.CriticalFlash ? "On" : "Off"; return;
 						case 8: label = "Indicator"; value = !q.Indicator ? "Off" : q.IndicatorSimple ? "Speed and encounters" : "All"; return;
 						case 9: label = "Transition sounds"; value = q.TransitionSounds ? "On" : "Off"; return;
+						case 10: label = "Performance overlay"; value = q.PerfDisplay == 0 ? "Off" : q.PerfDisplay == 1 ? "Basic" : "Full"; return;
 						default: label = "Back"; return;
 					}
 				}
@@ -1550,6 +1585,10 @@ namespace OpenFF.Client
 					}
 				}
 				case Page.Settings:
+#if ANDROID
+					if (row == 13) { label = "Second screen"; value = s.DualScreen == "single" ? "Single screen" : s.DualScreen == "dual" ? "Dual screen" : "Auto"; return; }
+					if (row == 14) row = 13;   // Back
+#endif
 					switch (row)
 					{
 						case 0: label = "Window"; value = s.Mode == "windowed" ? "Windowed" : s.Mode == "borderless" ? "Borderless full screen" : "Full screen"; return;
