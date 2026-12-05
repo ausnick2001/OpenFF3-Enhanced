@@ -104,6 +104,7 @@ namespace OpenFF.Client
 			public string[] Rows = Array.Empty<string>();
 			public bool[] Dim = Array.Empty<bool>();
 			public int Selected = -1, Acting = -1;
+			public PartyCard[] TargetCards;   // Kind 5, allies: each row's hero, for the health bar
 			public string[] TargetNames, TargetHp;   // Kind 5: who can be picked (HP text for allies)
 			public bool[] TargetPicked, TargetDim;
 			public bool TargetEnemies, TargetAll, CanAll, CanSwitch;
@@ -154,9 +155,11 @@ namespace OpenFF.Client
 		private static long _screenAt = -100000;
 
 		/// <summary>The command menu now (null: no menu this layout draws, the window shows the picture of the game's own).</summary>
+		private static volatile PartyCard[] _lastParty;   // the party as the last menu showed it, for the moments between menus
 		public static void ShowBattleScreen(BattleScreen screen, bool changed)
 		{
 			_screen = screen;
+			if (screen != null && screen.Party != null && screen.Party.Length > 0) _lastParty = screen.Party;
 			if (screen != null) _screenAt = SystemClock.ElapsedRealtime();
 			if (changed) _view?.PostInvalidateOnAnimation();
 		}
@@ -393,6 +396,14 @@ namespace OpenFF.Client
 			}
 
 			/// <summary>The battle's help bar across the top of the window, and the lower band (the lists, the party) across the bottom, each the window's width.</summary>
+			/// <summary>A battle with no menu of ours to show (running away, the turns playing out): black and the party alone. The game's own lower menu is never drawn here.</summary>
+			private void DrawBattleIdle(Canvas canvas)
+			{
+				BattleScreen idle = new BattleScreen { Kind = 0, NoBoxes = true, Party = _lastParty ?? Array.Empty<PartyCard>() };
+				try { idle.AutoKey = AutoBattleHint.TextLabel(); } catch (Exception) { }   // the same layout as between turns, so nothing resizes
+				DrawCommands(canvas, idle, null, 0, 0);
+			}
+
 			private void DrawBattle(Canvas canvas, byte[] band, int bw, int bh, byte[] help, int hw, int hh)
 			{
 				canvas.DrawColor(new AColor(0, 0, 0));
@@ -499,6 +510,36 @@ namespace OpenFF.Client
 				return _grain = shader;
 			}
 
+			private static Typeface _nameFace;
+			private static bool _nameLooked;
+
+			/// <summary>The face in fonts\names (the first font there), the one the heroes' names are drawn in on the single screen; null when there is none.</summary>
+			private static Typeface NameFace()
+			{
+				if (_nameLooked) return _nameFace;
+				_nameLooked = true;
+				try
+				{
+					string file = null;
+					foreach (string f in OpenFF.Client.FontFolders.Faces(OpenFF.Client.FontFolders.Names)) { file = f; break; }
+					if (file != null) _nameFace = Typeface.CreateFromFile(file);
+					Say("names font: " + (file ?? "none (the default face)"));
+				}
+				catch (Exception e) { Say("names font: " + e.Message); }
+				return _nameFace;
+			}
+
+			/// <summary>A hero's name, in the names font when there is one.</summary>
+			private float WriteName(Canvas canvas, string text, float x, float y, float size, AColor colour, Paint.Align align)
+			{
+				Typeface face = NameFace();
+				_text.TextSize = size; _text.Color = colour; _text.TextAlign = align;
+				_text.SetTypeface(face ?? Typeface.DefaultBold);
+				_text.SetShadowLayer(1f, Math.Max(1.5f, size * 0.04f), Math.Max(1.5f, size * 0.04f), AColor.Argb(210, 0, 0, 0));
+				canvas.DrawText(text, x, y, _text);
+				return _text.MeasureText(text);
+			}
+
 			private float Write(Canvas canvas, string text, float x, float y, float size, AColor colour, bool bold, Paint.Align align)
 			{
 				_text.TextSize = size; _text.Color = colour; _text.TextAlign = align;
@@ -555,7 +596,7 @@ namespace OpenFF.Client
 					_fill.SetShader(null); _fill.Alpha = 255;
 					float pad = 28 * s, left = x0 + pad, right = x1 - pad;
 					AColor white = c.Dead ? new AColor(190, 120, 120) : AColor.White;
-					Write(canvas, c.Name, left, y0 + 52 * s, 46 * s, white, true, Paint.Align.Left);
+					WriteName(canvas, c.Name, left, y0 + 52 * s, 46 * s, white, Paint.Align.Left);
 					float lv = Write(canvas, "Lv " + c.Level, right, y0 + 52 * s, 40 * s, white, true, Paint.Align.Right);
 					Write(canvas, c.Job + "   Job Lv " + c.JobLevel, left, y0 + 94 * s, 32 * s, new AColor(200, 212, 255), false, Paint.Align.Left);
 					// The ailments, right-aligned on the job's line.
@@ -737,16 +778,16 @@ namespace OpenFF.Client
 			}
 
 			/// <summary>The party along the bottom: name, HP bar and HP, the hero choosing outlined in gold.</summary>
-			private void DrawStrip(Canvas canvas, BattleScreen b, int w, int h, float s, float margin, float gap, float stripH)
+			private void DrawStrip(Canvas canvas, BattleScreen b, int w, int h, float s, float margin, float gap, float stripH, float top = -1f)
 			{
-				float sy0 = h - margin - stripH, cw = (w - margin * 2f - gap * 3) / 4f;
+				float sy0 = top >= 0f ? top : h - margin - stripH, cw = (w - margin * 2f - gap * 3) / 4f;
 				for (int i = 0; i < b.Party.Length && i < 4; i++)
 				{
 					PartyCard c = b.Party[i];
 					float x0 = margin + i * (cw + gap);
 					if (i == b.Acting) DrawTurnFrame(canvas, x0, sy0, x0 + cw, sy0 + stripH, s);
 					DrawWindow(canvas, x0, sy0, x0 + cw, sy0 + stripH, s, i == b.Acting);
-					Write(canvas, c.Name, x0 + 20 * s, sy0 + 46 * s, 36 * s, c.Dead ? new AColor(190, 120, 120) : AColor.White, true, Paint.Align.Left);
+					WriteName(canvas, c.Name, x0 + 20 * s, sy0 + 46 * s, 36 * s, c.Dead ? new AColor(190, 120, 120) : AColor.White, Paint.Align.Left);
 					float bl = x0 + 20 * s, br = x0 + cw - 20 * s, bt = sy0 + 62 * s;
 					_fill.Color = AColor.Argb(160, 0, 0, 20);
 					canvas.DrawRoundRect(bl, bt, br, bt + 14 * s, 7 * s, 7 * s, _fill);
@@ -778,27 +819,27 @@ namespace OpenFF.Client
 					DrawWindow(canvas, x0, y0, x1, y0 + rowH, s, on);
 					AColor ink = grey ? new AColor(118, 126, 150) : on ? new AColor(255, 233, 168) : AColor.White;
 					float right = x1 - 32 * s;
-					if (on)
-					{
-						// The gold arrow of the game's hand, pointing at the pick.
-						float ay = y0 + rowH / 2f, aw = 30 * s;
-						using (Path arrow = new Path())
-						{
-							arrow.MoveTo(right - aw, ay - aw * 0.8f); arrow.LineTo(right, ay); arrow.LineTo(right - aw, ay + aw * 0.8f); arrow.Close();
-							_fill.Color = new AColor(240, 194, 75);
-							canvas.DrawPath(arrow, _fill);
-						}
-						right -= aw + 24 * s;
-					}
+					PartyCard card = b.TargetCards != null && i < b.TargetCards.Length ? b.TargetCards[i] : null;
+					float mid = card != null ? y0 + rowH * 0.40f : y0 + rowH / 2f;   // an ally's row has its health bar under the name
 					float hpW = 0;
-					if (b.TargetHp != null && !string.IsNullOrEmpty(b.TargetHp[i])) hpW = Write(canvas, b.TargetHp[i], right, y0 + rowH / 2f + 14 * s, 40 * s, ink, true, Paint.Align.Right) + 24 * s;
+					if (b.TargetHp != null && !string.IsNullOrEmpty(b.TargetHp[i])) hpW = Write(canvas, b.TargetHp[i], right, mid + 14 * s, 40 * s, ink, true, Paint.Align.Right) + 24 * s;
 					float size = Math.Min(52 * s, rowH * 0.5f);
-					_text.TextSize = size; _text.SetTypeface(Typeface.DefaultBold);
+					_text.TextSize = size; _text.SetTypeface(!b.TargetEnemies && NameFace() != null ? NameFace() : Typeface.DefaultBold);   // the heroes' names in the names font, the enemies' in the plain face
 					float avail = right - hpW - (x0 + 32 * s), tw = _text.MeasureText(b.TargetNames[i]);
 					if (tw > avail) size *= avail / tw;
-					Write(canvas, b.TargetNames[i], x0 + 32 * s, y0 + rowH / 2f + size * 0.35f, size, ink, true, Paint.Align.Left);
+					if (b.TargetEnemies) Write(canvas, b.TargetNames[i], x0 + 32 * s, mid + size * 0.35f, size, ink, true, Paint.Align.Left);
+					else WriteName(canvas, b.TargetNames[i], x0 + 32 * s, mid + size * 0.35f, size, ink, Paint.Align.Left);
+					if (card != null)
+					{
+						float bl = x0 + 32 * s, br = x1 - 32 * s, bt = y0 + rowH * 0.70f - 7 * s;
+						_fill.Color = AColor.Argb(160, 0, 0, 20);
+						canvas.DrawRoundRect(bl, bt, br, bt + 14 * s, 7 * s, 7 * s, _fill);
+						float frac = card.MaxHp > 0 ? Math.Clamp(card.Hp / (float)card.MaxHp, 0f, 1f) : 0f;
+						_fill.Color = card.Dead || card.Hp <= 0 ? new AColor(120, 120, 130) : new AColor(card.BarColor);
+						if (frac > 0) canvas.DrawRoundRect(bl, bt, bl + (br - bl) * frac, bt + 14 * s, 7 * s, 7 * s, _fill);
+					}
 				}
-				DrawStrip(canvas, b, w, h, s, margin, 10 * s, stripH);
+				DrawStrip(canvas, b, w, h, s, margin, 10 * s, stripH, stripTop);
 				// Buttons: Back always; All and Switch side when the game offers them (All is lit while all are aimed at).
 				int count = 1 + (b.CanAll ? 1 : 0) + (b.CanSwitch ? 1 : 0);
 				float bw = (w - margin * 2f - 16 * s * (count - 1)) / count;
@@ -1008,7 +1049,7 @@ namespace OpenFF.Client
 					}
 					else if (battleLive)
 					{
-						try { DrawBattle(canvas, battle, _battleW, _battleH, _battleHelp, _helpW, _helpH); }
+						try { DrawBattleIdle(canvas); }
 						catch (Exception e) { Say("drawing the battle: " + e.Message); }
 					}
 					else if (live)

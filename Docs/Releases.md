@@ -3,13 +3,13 @@
 Unzip anywhere and run `OpenFF3 Enhanced.exe` to play. The Crystal editor is a separate download (the "Crystal editing tools" release), only for those who wish to edit the game or make mods. It needs the Steam or GOG copies of the games on the machine (Final Fantasy III the 3D remake); none of this data is in the zip or in this
 repository. Windows 10/11, x64; the .NET runtime is inside, nothing to install. The game keeps its saves and settings in a `userdata` folder beside `OpenFF3 Enhanced.exe`.
 
-## 1.0.3 - OpenFF3 Enhanced (2026-12-01)
+## 1.1.0 - OpenFF3 Enhanced (unreleased)
 
 **Added**
-- **Keyboard configuration.** The keyboard can now be rebound, just like the controller: Settings > Keyboard configuration. Each function can have up to three keys. Left / Right picks which of the three keys you are setting, Enter on a row then a key sets it, Delete clears it, and a Reset row puts the defaults back. A key already used by another button is taken from it, so nothing ever does two jobs; Esc, the Alt and Windows keys, F9, F12 and Print Screen are kept for the game. The button hints in the menus and in the game's text follow your keys. The choices are saved in `userdata\settings.json` and the defaults are the keys the game has always used.
-- **Button prompts follow what you are using.** Previously, with Settings > Button icons on Auto, the game would display controller buttons if a controller was plugged in, even if you were using the keyboard. It now goes off whatever was used last, regardless of if a controller is plugged in or not.
-- The Auto battle prompt in battle now shows the keyboard key (F, or the one you chose) instead of the controller's R3 when you are on the keyboard.
-- **Android (experimental).** An Android version, `OpenFF3-Enhanced-1.0.3-android.apk`, made for handhelds with buttons. It has the HD textures (a smaller Android version of the pack), the minimap, the mod list and updates from GitHub. No touch controls. See the instructions below.
+- **Android (experimental).** An Android version, `OpenFF3-Enhanced-1.1.0-android.apk`, made for handhelds with buttons. It has the HD textures (a smaller Android version of the pack), the minimap, the mod list and updates from GitHub. No touch controls. See the instructions below.
+
+**Changed**
+- The enemies' tiles on the turn order bar are now the same blue as the menus instead of purple.
 
 **Instructions**
 
@@ -21,11 +21,50 @@ Make sure you have Final Fantasy III 3D installed from either Steam or GOG (GOG 
 
 Tested so far only on an AYN Thor, so expect rough edges. There is no touch control support: it is made for handhelds with buttons (or a pad connected). You need your own copy of Final Fantasy III (3D remake) from Steam or GOG, copied onto the device.
 
-1. On the device, download `OpenFF3-Enhanced-1.0.3-android.apk` from the GitHub release page and tap it to install. Android will ask you to allow installs from your browser the first time.
+1. On the device, download `OpenFF3-Enhanced-1.1.0-android.apk` from the GitHub release page and tap it to install. Android will ask you to allow installs from your browser the first time.
 2. Open OpenFF3 Enhanced. It asks for "All files access" (this keeps your saves, mods and game files safe across reinstalls). Allow it and open the game again.
 3. If it says the game files were not found, choose "Yes, find them", pick your Final Fantasy III folder (the one that holds `files` and `sound`) and wait for it to be copied. Or copy that folder yourself into `/sdcard/OpenFF3/FF3`. When the copy is done the game asks you to open it again.
 4. The game then offers the HD textures: an Android version, smaller than the PC one (about 0.8 GB to download, 1.4 GB on the device). The game closes afterwards to switch them on; open it again.
 5. The game keeps its settings, saves, logs and mods in `/sdcard/OpenFF3/app`. Updates are offered on the title screen, and Android asks you to confirm each one.
+
+**Steam Deck / Linux (experimental)**
+
+1. In Game Mode, make sure Final Fantasy III (the 3D remake) is installed from Steam on your Deck.
+2. Switch to Desktop Mode (Steam button > Power > Switch to Desktop).
+3. In the Deck's web browser, download `OpenFF3-Enhanced-1.1.0-linux-x64.tar.gz` from the GitHub release page.
+4. Open your Downloads folder, right-click the file and choose Extract > Extract archive here.
+5. Open the extracted folder and double-click `OpenFF3-Enhanced.desktop`. If the Deck asks whether to run or trust it, choose yes.
+6. The first time, if the game asks where Final Fantasy III is, choose the game's folder, the one that contains FF3_Win32.exe. It is usually /home/deck/.local/share/Steam/steamapps/common/FINAL FANTASY III, or /run/media/mmcblk0p1/steamapps/common/FINAL FANTASY III if the game is on your SD card. (.local is a hidden folder: press Ctrl+H in the folder window to show it.) It remembers your choice.
+
+**If double-clicking does not work**, start it from a terminal instead, the way earlier versions did: in the extracted folder, right-click an empty space and choose Open Terminal Here, then type `./openff3-enhanced.sh` and press Enter. (If it says permission denied, run `chmod +x openff3-enhanced.sh "OpenFF3 Enhanced"` once and try again.) Don't run the .dll file. Then carry on from step 6 above.
+
+If it gives an error when downloading the HD textures, they can be downloaded manually from here: https://github.com/ausnick2001/OpenFF3-Enhanced/releases/tag/hd-textures then just copy and paste into your "mods" folder in the game directory (make sure you download and extract the update into the textures folder as well, saying yes when it asks you to overwrite the files).
+
+To play from Game Mode: in Desktop Mode, open Steam, choose Games > Add a Non-Steam Game to My Library > Browse, set the file filter to All files, pick openff3-enhanced.sh and add it.
+
+This build is experimental and has had little testing on the Deck, so if something goes wrong please report it on GitHub with your logs/ff3.log.
+
+## 1.0.4 - OpenFF3 Enhanced (2026-12-04)
+
+**Fixed**
+- **Crash when leaving the airship, and vehicles in the wrong place, after importing a Steam save.** A late-game Steam save copied in as `SAVE.BIN` could come out with its vehicles scattered (the Invincible hundreds of thousands of units off the map, the ship and the Nautilus missing, a "!" over the hero wherever they walked), and leaving the Invincible then closed the game. The importer now copies the vehicles exactly. **If this happened to you:** close the game, delete `save.bin` in `userdata\saves`, copy `save.steam-backup.bin` to `SAVE.BIN` in the same folder and start the game again (progress made since the first import is not carried over). (Issue #18.)
+- A vehicle saved off the map can no longer close the game when you leave the ship: the hero is put back where they stood before, or in the middle of the map.
+
+**Changed**
+- The download now includes an empty `userdata\saves` folder, so you can copy your saves in (including a Steam `SAVE.BIN`) before you ever start the game.
+
+## 1.0.3 - OpenFF3 Enhanced (2026-12-01)
+
+**Added**
+- **Keyboard configuration.** The keyboard can now be rebound, just like the controller: Settings > Keyboard configuration. Each function can have up to three keys. Left / Right picks which of the three keys you are setting, Enter on a row then a key sets it, Delete clears it, and a Reset row puts the defaults back. A key already used by another button is taken from it, so nothing ever does two jobs; Esc, the Alt and Windows keys, F9, F12 and Print Screen are kept for the game. The button hints in the menus and in the game's text follow your keys. The choices are saved in `userdata\settings.json` and the defaults are the keys the game has always used.
+- **Button prompts follow what you are using.** Previously, with Settings > Button icons on Auto, the game would display controller buttons if a controller was plugged in, even if you were using the keyboard. It now goes off whatever was used last, regardless of if a controller is plugged in or not.
+- The Auto battle prompt in battle now shows the keyboard key (F, or the one you chose) instead of the controller's R3 when you are on the keyboard.
+
+**Instructions**
+
+**Windows**
+
+Make sure you have Final Fantasy III 3D installed from either Steam or GOG (GOG is untested but should work). Download the zip below, unzip it anywhere, run `OpenFF3 Enhanced.exe` and play. If you already have 0.9.7 or later, the game offers this update itself; your saves and settings in `userdata` are kept.
 
 **Steam Deck / Linux (experimental)**
 
@@ -395,4 +434,4 @@ Saves, settings and achievements live in a `userdata` folder beside the exe, so 
 - Select on the gamepad now changes the party leader on the field, as on the DS. The game's code for it was never connected.
 - Controller configuration (was "Pad buttons", Settings menu): lists every function with its button (Start, Select, Y for the map, auto battle, speed up...) so you can see what is assigned and rebind it. Auto battle (R3) was missing from it.
 - The Equipment menu on a gamepad: Previously it was impossible to select "unequip" from the equipment menu on a controller as pressing circle would back you out into the main menu. Pressing circle now backs up to the command menu above where "Remove" and "Remove all" can now be selected.
-- HD textures: a thin pale outline around trees and other cut-out sprites (most visible on the big pines in the goblin battle) is gone. The game tests see-through textures at a very low cut-off, so the almost invisible fringe round a sharp edge still blocked what was drawn behind it and showed the background colour as a line. Large textures are now cut off at the usual halfway point. If you ever need the old behaviour, launch with `--alpharef=game`.
+- HD textures: a thin pale outline around trees and other cut-out sprites (most visible on the big pines in the goblin battle) is gone. The game tests see-through textures at a very low cut-off, so the almost invisible fringe round a sharp edge still blocked what was drawn behind it and showed the background colour as a line. Large textures are now cut off at the usual halfway point. If you ever need the old behaviour, launch with `--alpharef=game`.

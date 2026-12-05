@@ -406,7 +406,7 @@ namespace OpenFF.Client
 				}
 				else
 				{
-					graphics.SetColor(21, 10, 43, 230);   // the badge's dark edge colour, as a shadow
+					graphics.SetColor(8, 12, 36, 230);   // the badge's dark edge colour, as a shadow
 					graphics.DrawString(text, tx + 1f, ty + 1f, size);
 				}
 				graphics.SetColor(255, 255, 255, 255);

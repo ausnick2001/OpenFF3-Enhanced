@@ -104,7 +104,7 @@ namespace OpenFF.Client
 				}
 				DualScreenSpike.ShowBlackout(false);
 				OpenFF.Client.BattleMirror.ListTop = screen != null && screen.Kind == 3 ? 0.30f : screen != null && screen.Kind == 4 ? 0.40f : 0.62f;
-				OpenFF.Client.BattleMirror.ListOpen = screen != null && screen.Kind >= 1;
+				OpenFF.Client.BattleMirror.ListOpen = screen != null && screen.Kind >= 1 && screen.Kind != 5;   // the target screen has no list over the field: the heroes' hands stand there
 				string key = screen == null ? "" : screen.Key;
 				DualScreenSpike.ShowBattleScreen(screen, key != _last);
 				_last = key;
@@ -287,12 +287,13 @@ namespace OpenFF.Client
 			DualScreenSpike.BattleScreen s = new DualScreenSpike.BattleScreen { Kind = 5, Selected = -1, GridSel = -1 };
 			s.TargetEnemies = enemies; s.TargetNames = names; s.TargetPicked = picked; s.TargetDim = dim; s.TargetAll = mode == 4; s.CanAll = canAll; s.CanSwitch = canSwitch;
 			s.TargetHp = new string[names.Length];
+			s.TargetCards = new DualScreenSpike.PartyCard[names.Length];
 			if (!enemies)
 			{
 				for (int i = 0; i < names.Length; i++)
 				{
 					GlobalScope.pl.Player p = GlobalScope.pl.PlayerParty.instance().player((byte)slots[i]);
-					if (p != null) { DualScreenSpike.PartyCard c = PartyFeed.Describe(p); s.TargetHp[i] = c.Hp + " / " + c.MaxHp; }
+					if (p != null) { DualScreenSpike.PartyCard c = PartyFeed.Describe(p); s.TargetHp[i] = c.Hp + " / " + c.MaxHp; s.TargetCards[i] = c; }
 				}
 			}
 			List<DualScreenSpike.PartyCard> cards = new List<DualScreenSpike.PartyCard>();
