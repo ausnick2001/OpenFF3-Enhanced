@@ -3,7 +3,7 @@
 Unzip anywhere and run `OpenFF3 Enhanced.exe` to play. The Crystal editor is a separate download (the "Crystal editing tools" release), only for those who wish to edit the game or make mods. It needs the Steam or GOG copies of the games on the machine (Final Fantasy III the 3D remake); none of this data is in the zip or in this
 repository. Windows 10/11, x64; the .NET runtime is inside, nothing to install. The game keeps its saves and settings in a `userdata` folder beside `OpenFF3 Enhanced.exe`.
 
-## 1.1.0 - OpenFF3 Enhanced (unreleased)
+## 1.1.0 - OpenFF3 Enhanced (2026-12-05)
 
 **Added**
 - **Android (experimental).** An Android version, `OpenFF3-Enhanced-1.1.0-android.apk`, made for handhelds with buttons. It has the HD textures (a smaller Android version of the pack), the minimap, the mod list and updates from GitHub. On a handheld with two screens (tested on the AYN Thor) the lower screen shows the party, the minimap and the battle menus, with a row of buttons you can tap: Menu, Save, Reset, Speed, Encounters and the OpenFF3 Menu. Apart from that row there are no touch controls. The game picks one or two screens by itself (a device with a single screen just shows the game as usual); to change it, open the OpenFF3 Menu, then Settings, then Second screen (Auto, Single screen or Dual screen). See the instructions below.
@@ -22,7 +22,7 @@ Make sure you have Final Fantasy III 3D installed from either Steam or GOG (GOG 
 
 Tested so far only on an AYN Thor, so expect rough edges. Apart from the row of buttons on the lower screen of a two-screen handheld there is no touch control support: it is made for handhelds with buttons (or a pad connected). You need your own copy of Final Fantasy III (3D remake) from Steam or GOG, copied onto the device.
 
-1. On the device, download `OpenFF3-Enhanced-1.1.0-android.apk` from the GitHub release page and tap it to install. Android will ask you to allow installs from your browser the first time.
+1. On the device, download `OpenFF3-Enhanced-1.1.0-android.apk` from the GitHub release page and tap it to install. Android will ask you to allow installs from your browser (or file manager) the first time, and because the app does not come from the Play Store it may also say it has not seen this app before: choose the option to install anyway (under "More details" if you do not see it).
 2. Open OpenFF3 Enhanced. It asks for "All files access" (this keeps your saves, mods and game files safe across reinstalls). Allow it and open the game again.
 3. If it says the game files were not found, choose "Yes, find them", pick your Final Fantasy III folder (the one that holds `files` and `sound`) and wait for it to be copied. Or copy that folder yourself into `/sdcard/OpenFF3/FF3`. When the copy is done the game asks you to open it again.
 4. The game then offers the HD textures: an Android version, smaller than the PC one (about 0.8 GB to download, 1.4 GB on the device). The game closes afterwards to switch them on; open it again.
