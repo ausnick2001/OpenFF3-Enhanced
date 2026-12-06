@@ -7,18 +7,13 @@ repository. Windows 10/11, x64; the .NET runtime is inside, nothing to install. 
 
 **Added**
 - **Android (experimental).** An Android version, `OpenFF3-Enhanced-1.1.0-android.apk`, made for handhelds with buttons. It has the HD textures (a smaller Android version of the pack), the minimap, the mod list and updates from GitHub. On a handheld with two screens (tested on the AYN Thor) the lower screen shows the party, the minimap and the battle menus, with a row of buttons you can tap: Menu, Save, Reset, Speed, Encounters and the OpenFF3 Menu. Apart from that row there are no touch controls. The game picks one or two screens by itself (a device with a single screen just shows the game as usual); to change it, open the OpenFF3 Menu, then Settings, then Second screen (Auto, Single screen or Dual screen). See the instructions below.
-- **The picture fits any screen shape.** The game used to stretch its picture across any window that was not 16:9. A wider window already showed more of the world at the sides (1.0.1); now a narrower one, such as a 4:3 handheld screen, shows more of it above and below instead of stretching. The menus and text stay the size and place they have on a 16:9 screen, centred. A 16:9 screen looks exactly as before, and `--stretch` still brings back the old stretched picture on a PC. On Android the picture always fills the screen, so the Window and Window size rows in Settings only show the screen's size.
-- **Libra shows the enemy's HP.** Once you have cast Libra on an enemy, its HP is shown whenever you aim at it: after its name on the bar across the top (with Reduce clutter in battle on), and on its row of the target list on the lower screen of a two-screen handheld.
-- **A warning when game files are missing.** If the game asks for several files that the Steam release has and your copy does not (an incomplete copy, most often on Android), it now says so over the title and what to do about it. It only speaks when the game actually asks for a missing file, so files the game never reads cannot set it off.
+- **A warning when game files are missing.** If the game asks for several files that the Steam release has and your copy does not (an incomplete copy, most often on Android), it now says so over the title and what to do about it. It only alerts when the game actually asks for a missing file, so files the game never reads cannot set it off.
+- **Support for more aspect ratios:** the game now, in addition to ultrawide support, now supports other resolutions such as 4:3 to be more compatible with various android devices.
+- **Libra shows the enemy's HP.** Once you have cast Libra on an enemy, its HP is shown whenever you target it: after its name on the bar across the top (with Reduce clutter in battle on), and on its row of the target list on the lower screen of a two-screen handheld.
 
 **Changed**
 - The enemies' tiles on the turn order bar are now the same blue as the menus instead of purple.
 - The short description bar across the top of a battle is now centred and no longer sits under the first tile of the turn order bar.
-
-**Fixed**
-- The "Can't escape!" message in a battle now shows however you try to escape (it did not when the shortcut on the shoulder buttons was used).
-- Android: the HD textures could not be reached on some devices ("Connection failure"). A failed connection is now tried once more another way, and the full reason is written to the log if it still fails.
-- Android: the opening movie froze a handheld after a few seconds, because the game plays Steam's 720p file without help from the device's video hardware. On Android, New Game now offers to open the opening movie on YouTube instead (there is no "Play opening FMV" entry on the title).
 
 **Instructions**
 
@@ -28,14 +23,14 @@ Make sure you have Final Fantasy III 3D installed from either Steam or GOG (GOG 
 
 **Android (experimental)**
 
-Tested so far only on an AYN Thor, so expect rough edges. Apart from the row of buttons on the lower screen of a two-screen handheld there is no touch control support: it is made for handhelds with buttons (or a pad connected). You need your own copy of Final Fantasy III (3D remake) from Steam or GOG, copied onto the device.
+Tested so far only on an AYN Thor and RG 406V, so expect rough edges. Apart from the row of buttons on the lower screen of a two-screen handheld there is no touch control support: it is made for handhelds with buttons (or a pad connected). You need your own copy of Final Fantasy III (3D remake) from Steam or GOG, copied onto the device.
 
 1. On the device, download `OpenFF3-Enhanced-1.1.0-android.apk` from the GitHub release page and tap it to install. Android will ask you to allow installs from your browser (or file manager) the first time, and because the app does not come from the Play Store it may also say it has not seen this app before: choose the option to install anyway (under "More details" if you do not see it).
 2. Open OpenFF3 Enhanced. It asks for "All files access" (this keeps your saves, mods and game files safe across reinstalls). Allow it and open the game again.
-3. If it says the game files were not found, choose "Yes, find them", pick your Final Fantasy III folder (the one that holds `files` and `sound`) and wait for it to be copied. Or copy that folder yourself into `/sdcard/OpenFF3/FF3`. When the copy is done the game asks you to open it again.
+3. If it says the game files were not found, choose "Yes, find them", pick your Final Fantasy III folder (the one that holds `files`, 'platforms' `sound`, the game .exe etc.) and wait for it to be copied. Or copy that folder yourself into `/sdcard/OpenFF3/FF3`. When the copy is done the game asks you to open it again.
 4. The game then offers the HD textures: an Android version, smaller than the PC one (about 0.8 GB to download, 1.4 GB on the device). The game closes afterwards to switch them on; open it again.
 5. The game keeps its settings, saves, logs and mods in `/sdcard/OpenFF3/app`. Updates are offered on the title screen, and Android asks you to confirm each one.
-6. The opening movie: handhelds cannot play Steam's `opening.mkv` smoothly, so when you start a New Game the game asks whether you would like to watch it on YouTube instead. Choose Yes to open it, then switch back to the game.
+6. The opening movie: handhelds cannot play Steam's `opening.mkv` smoothly, so when you start a New Game the game asks whether you would like to watch it on YouTube instead. Choosing yes opens Youtube in your browser, then switching back starts the game.
 
 **Steam Deck / Linux (experimental)**
 
