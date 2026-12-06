@@ -527,6 +527,7 @@ namespace OpenFF.Client
 				return;
 			}
 			if (row == 14) row = 13;   // Back
+			if (row == 0 || row == 1) { _note = "Android always fills the whole screen"; return; }
 #endif
 			switch (row)
 			{
@@ -1163,6 +1164,7 @@ namespace OpenFF.Client
 #if ANDROID
 					if (row == 13) { icon = UiTheme.Icon.Window; return Kind.Stepper; }
 					if (row == 14) row = 13;   // Back
+					if (row == 0 || row == 1) { icon = row == 0 ? UiTheme.Icon.Window : UiTheme.Icon.WindowSize; return Kind.Text; }   // nothing to change on Android: the value is only shown
 #endif
 					switch (row)
 					{
@@ -1599,6 +1601,14 @@ namespace OpenFF.Client
 #if ANDROID
 					if (row == 13) { label = "Second screen"; value = s.DualScreen == "single" ? "Single screen" : s.DualScreen == "dual" ? "Dual screen" : "Auto"; return; }
 					if (row == 14) row = 13;   // Back
+					// Android has no windows: the picture always fills the screen, whatever its shape (WideScreen).
+					if (row == 0) { label = "Window"; value = "Whole screen"; return; }
+					if (row == 1)
+					{
+						label = "Window size";
+						try { DisplayMode own = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode; value = Math.Max(own.Width, own.Height) + " x " + Math.Min(own.Width, own.Height); } catch (Exception) { value = "Screen size"; }
+						return;
+					}
 #endif
 					switch (row)
 					{

@@ -50,8 +50,8 @@ internal static partial class GlobalScope
 											.getAreaOrg(), wld.WorldPart.getInstance().getWorldSystem().World2DMng()
 											.refWorldMap()
 											.getAreaWH());
-										int x = FX_Mul(LCD_HEIGHT * 4096 * 6 / 5, vector.vx - 2048) + 983040;
-										int num = FX_Mul(LCD_HEIGHT * 4096, vector.vy - 2048) + 655360;
+										int x = FX_Mul(HW_LCD_HEIGHT * 4096 * 6 / 5, vector.vx - 2048) + 983040;
+										int num = FX_Mul(HW_LCD_HEIGHT * 4096, vector.vy - 2048) + 655360;
 										if (vector.vx < 0 || 4096 < vector.vx || vector.vy < 0 || 4096 < vector.vy)
 										{
 											x = -131072;
@@ -63,7 +63,7 @@ internal static partial class GlobalScope
 										mapMarker.Cell_.SetAnimation(AccepterVector_[i].acceptAnimationState());
 										if (mapMarker.m_bCell_YSeparate)
 										{
-											num = ((num >= LCD_HEIGHT / 2 * 4096) ? (num - LCD_HEIGHT * 4096) : (num + LCD_HEIGHT * 4096));
+											num = ((num >= HW_LCD_HEIGHT / 2 * 4096) ? (num - HW_LCD_HEIGHT * 4096) : (num + HW_LCD_HEIGHT * 4096));
 											mapMarker.Cell_YSeparate.SetPositionF(x, num);
 											mapMarker.Cell_YSeparate.SetDepth(-1);
 											mapMarker.Cell_YSeparate.SetShow(AccepterVector_[i].acceptVisibility());

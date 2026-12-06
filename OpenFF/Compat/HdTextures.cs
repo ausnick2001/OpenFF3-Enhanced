@@ -272,7 +272,7 @@ namespace OpenFF.Client
 					// At the start (offline, or no release yet): said nowhere. Asked for from Settings: said.
 					if (manual) { Error = Plain(ex); Now = Stage.Failed; }
 					else Now = Stage.Idle;
-					Log.Write(LogChannel.General, "textures: pack not offered - " + ex.Message);
+					Log.Write(LogChannel.General, "textures: pack not offered - " + Chain(ex));
 				}
 			});
 		}
@@ -324,9 +324,13 @@ namespace OpenFF.Client
 		private static bool IsLocal(string where) => where != null && (where.StartsWith("file:", StringComparison.OrdinalIgnoreCase) || (!where.StartsWith("http:", StringComparison.OrdinalIgnoreCase) && !where.StartsWith("https:", StringComparison.OrdinalIgnoreCase)));
 		private static string LocalPath(string where) => where.StartsWith("file:", StringComparison.OrdinalIgnoreCase) ? new Uri(where).LocalPath : where;
 
-		private static HttpClient Client()
+		/// <summary>
+		/// The HTTP client. On Android the default is the platform's own stack (AndroidMessageHandler); "managed" asks for .NET's
+		/// own instead, the second try when the first could not connect (some devices' networks only let one of them through).
+		/// </summary>
+		private static HttpClient Client(bool managed = false)
 		{
-			HttpClient http = new HttpClient();
+			HttpClient http = managed ? new HttpClient(new SocketsHttpHandler { AllowAutoRedirect = true, ConnectTimeout = TimeSpan.FromSeconds(20) }) : new HttpClient();
 			http.DefaultRequestHeaders.UserAgent.ParseAdd("OpenFF3-Enhanced/" + Updates.Current.ToString(3));
 			return http;
 		}
@@ -334,9 +338,41 @@ namespace OpenFF.Client
 		private static async Task<string> ReadText(string url, CancellationToken token)
 		{
 			if (IsLocal(url)) return await File.ReadAllTextAsync(LocalPath(url), token);
-			using HttpClient http = Client();
-			http.Timeout = TimeSpan.FromSeconds(15);
-			return await http.GetStringAsync(url, token);
+			try
+			{
+				using HttpClient http = Client();
+				http.Timeout = TimeSpan.FromSeconds(15);
+				return await http.GetStringAsync(url, token);
+			}
+			catch (Exception ex) when (CanRetry(ex, token))
+			{
+				Log.Write(LogChannel.General, "textures: " + url + " - " + Chain(ex) + "; trying again with .NET's own network stack");
+				using HttpClient again = Client(true);
+				again.Timeout = TimeSpan.FromSeconds(30);
+				return await again.GetStringAsync(url, token);
+			}
+		}
+
+		/// <summary>Android only: a connection that failed is tried once more with the other network stack.</summary>
+		private static bool CanRetry(Exception ex, CancellationToken token)
+		{
+#if ANDROID
+			return !token.IsCancellationRequested && (ex is HttpRequestException || ex is System.Net.WebException || ex is IOException);
+#else
+			return false;
+#endif
+		}
+
+		/// <summary>An exception and what it came from, each as type and message ("HttpRequestException: Connection failure <- UnknownHostException: ...").</summary>
+		private static string Chain(Exception ex)
+		{
+			System.Text.StringBuilder text = new System.Text.StringBuilder();
+			for (int depth = 0; ex != null && depth < 6; depth++, ex = ex.InnerException)
+			{
+				if (depth > 0) text.Append(" <- ");
+				text.Append(ex.GetType().Name).Append(": ").Append(ex.Message);
+			}
+			return text.ToString();
 		}
 
 		/// <summary>The mods folder's name for the pack's mod, as said in the panel that asks before replacing it.</summary>
@@ -535,9 +571,20 @@ namespace OpenFF.Client
 			if (IsLocal(url)) source = File.OpenRead(LocalPath(url));
 			else
 			{
-				http = Client();
-				http.Timeout = Timeout.InfiniteTimeSpan;
-				response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token);
+				try
+				{
+					http = Client();
+					http.Timeout = Timeout.InfiniteTimeSpan;
+					response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token);
+				}
+				catch (Exception ex) when (CanRetry(ex, token))
+				{
+					Log.Write(LogChannel.General, "textures: " + url + " - " + Chain(ex) + "; trying again with .NET's own network stack");
+					http?.Dispose();
+					http = Client(true);
+					http.Timeout = Timeout.InfiniteTimeSpan;
+					response = await http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, token);
+				}
 				response.EnsureSuccessStatusCode();
 				source = await response.Content.ReadAsStreamAsync(token);
 			}
@@ -570,6 +617,13 @@ namespace OpenFF.Client
 			}
 		}
 
-		private static string Plain(Exception ex) => ex is HttpRequestException || ex is TaskCanceledException ? "could not reach GitHub (" + ex.Message + ")" : ex.Message;
+		private static string Plain(Exception ex)
+		{
+			// The innermost message is the real cause ("Unable to resolve host ..."); the outer one is only "Connection failure".
+			Exception root = ex;
+			while (root.InnerException != null) root = root.InnerException;
+			string why = root != ex && !string.IsNullOrEmpty(root.Message) ? ex.Message + ": " + root.Message : ex.Message;
+			return ex is HttpRequestException || ex is TaskCanceledException || ex is System.Net.WebException ? "could not reach GitHub (" + why + ")" : ex.Message;
+		}
 	}
 }

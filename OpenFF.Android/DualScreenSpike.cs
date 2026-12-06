@@ -717,8 +717,9 @@ namespace OpenFF.Client
 				{
 					// The help box is always there (empty until its words come), so nothing moves when they do.
 					float hH = 120 * s;
-					if (!b.NoBoxes) DrawWindow(canvas, margin, margin, w - margin, margin + hH, s, false);
-					if (!b.NoBoxes && !string.IsNullOrEmpty(b.Help))
+					bool says = b.NoBoxes && !string.IsNullOrEmpty(b.Help);   // the party alone, while the game is saying something
+					if (!b.NoBoxes || says) DrawWindow(canvas, margin, margin, w - margin, margin + hH, s, false);
+					if ((!b.NoBoxes || says) && !string.IsNullOrEmpty(b.Help))
 					{
 						float size = 48 * s;
 						_text.TextSize = size; _text.SetTypeface(Typeface.Default);

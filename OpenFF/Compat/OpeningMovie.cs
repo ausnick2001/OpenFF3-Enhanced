@@ -58,6 +58,11 @@ namespace OpenFF.Client
 					_looked = true;
 					_file = Ff4Title.SteamFile("opening.mkv");
 					if (_file == null) Log.Write(LogChannel.General, "opening movie: opening.mkv is not in the install - no entry, no question on New Game");
+#if ANDROID
+					// The pictures are decoded in software: Steam's 1280 x 720 movie freezes a handheld after a few seconds. A 480p copy
+					// (854 x 480) plays; a larger one is not offered at all, and the log says why.
+					if (_file != null && !SmallEnough(_file)) _file = null;
+#endif
 				}
 				return _file;
 			}
@@ -65,10 +70,39 @@ namespace OpenFF.Client
 
 		public static bool Exists => MovieFile != null;
 
+#if ANDROID
+		/// <summary>Where the opening movie can be watched when the device cannot play the file itself (empty = no such offer). </summary>
+		private const string OnlineUrl = "https://www.youtube.com/watch?v=ek8jEw4N6gI";
+
+		/// <summary>True when New Game offers the movie as a link instead of playing it: no usable file, and a link to give.</summary>
+		private static bool Online => !Exists && OnlineUrl.Length > 0;
+#else
+		private static bool Online => false;
+#endif
+
+		private static string Words => Online ? "Would you like to watch the opening FMV? (opens in YouTube; Android cannot play the file itself)" : "Would you like to view the opening FMV (recommended)?";
+
+#if ANDROID
+		/// <summary>Whether the movie is small enough for this device to decode as it plays (a picture 480 lines high or less); true when the file cannot be read, so the player says what is wrong.</summary>
+		private static bool SmallEnough(string path)
+		{
+			try
+			{
+				using Matroska mkv = new Matroska(path);
+				Matroska.Track video = mkv.Tracks.Find(t => t.Type == 1);
+				if (video == null || video.Height <= 0) return true;
+				if (video.Height <= 480) return true;
+				Log.Write(LogChannel.General, "opening movie: " + path + " is " + video.Width + "x" + video.Height + ", too large for this device to decode as it plays - no entry, no question on New Game (a 480p copy of the file plays; see the Android notes)");
+				return false;
+			}
+			catch (Exception) { return true; }
+		}
+#endif
+
 		/// <summary>New Game was chosen: asks whether to watch the opening first. False when there is no movie (the new game starts as ever).</summary>
 		public static bool Ask()
 		{
-			if (GameProfile.IsFf4 || !Exists || _newGame || Busy) return false;
+			if (GameProfile.IsFf4 || !(Exists || Online) || _newGame || Busy) return false;
 			if (_pointer == null)
 			{
 				try
@@ -186,7 +220,6 @@ namespace OpenFF.Client
 
 		// ---- the New Game question ----
 
-		private const string Words = "Would you like to view the opening FMV (recommended)?";
 		private const int Size = 9;
 		private const float BoxH = 116f;
 
@@ -233,7 +266,8 @@ namespace OpenFF.Client
 			{
 				_asking = false;
 				Se(1);
-				if (_yes) Open(true);
+				if (_yes && Online) { OpenOnline(); _newGame = true; }   // the new game starts for when the player comes back
+				else if (_yes) Open(true);
 				else _newGame = true;
 				return;
 			}
@@ -245,6 +279,21 @@ namespace OpenFF.Client
 				return;
 			}
 			Draw(d);
+		}
+
+		/// <summary>Shows the movie's page in the browser or the YouTube app (Android only).</summary>
+		private static void OpenOnline()
+		{
+#if ANDROID
+			try
+			{
+				Android.Content.Intent view = new Android.Content.Intent(Android.Content.Intent.ActionView, Android.Net.Uri.Parse(OnlineUrl));
+				view.AddFlags(Android.Content.ActivityFlags.NewTask);
+				Android.App.Application.Context.StartActivity(view);
+				Log.Write(LogChannel.General, "opening movie: opened " + OnlineUrl);
+			}
+			catch (Exception ex) { Log.Write(LogChannel.General, "opening movie: could not open " + OnlineUrl + " - " + ex.Message); }
+#endif
 		}
 
 		private static bool Over(float x, float y, float answerX) => x >= answerX - 34f && x <= answerX + 60f && y >= AnswerY - 6f && y <= AnswerY + 30f;

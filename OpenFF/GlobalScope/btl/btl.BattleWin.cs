@@ -213,6 +213,11 @@ internal static partial class GlobalScope
 				// PORT: a mod's say on the spoils (BattleRewards): the gil now, each hero's experience for getTrueExp.
 				num = OpenFF.Client.BattleHooks.Rewards(B, num);
 				dgs.CCtrlCodeInterface.instance().setGold(num);
+#if ANDROID
+				// PORT: the spoils are only made in a free bar; the foe's name bar (or a description) left open from the last target would swallow them.
+				OpenFF.Client.CommandHelp.Release();
+				if (Battle2DManager.instance().helpWindow().isActive()) Battle2DManager.instance().helpWindow().releaseHelpWindow();
+#endif
 				Battle2DManager.instance().helpWindow().createHelpWindow(106, 1, 0);
 				pl.PlayerParty.instance().gold().add(num);
 				// PORT: ABP for heroes on the mods' mastery progression (FF5's way), as the spoils open.

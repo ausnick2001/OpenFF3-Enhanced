@@ -161,8 +161,8 @@ internal static partial class GlobalScope
 												{
 													VecFx32 worldPos = new VecFx32(aMarkerData[i].x_ << 12, 0, aMarkerData[i].z_ << 12);
 													ds.Vector2<int> vector = transCoordWorldToAreaFx32(worldPos, getAreaOrg(), getAreaWH());
-													int x = FX_Mul(LCD_HEIGHT * 4096 * 6 / 5, vector.vx - 2048) + 983040;
-													int num2 = FX_Mul(LCD_HEIGHT * 4096, vector.vy - 2048) + 655360;
+													int x = FX_Mul(HW_LCD_HEIGHT * 4096 * 6 / 5, vector.vx - 2048) + 983040;
+													int num2 = FX_Mul(HW_LCD_HEIGHT * 4096, vector.vy - 2048) + 655360;
 													switch (aMarkerData[i].id_)
 													{
 													case 3:

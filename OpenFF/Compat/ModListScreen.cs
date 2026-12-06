@@ -562,11 +562,11 @@ namespace OpenFF.Client
 				return;
 			}
 			float ox = 0f;   // the text space is the centred 480-unit frame (WideScreen)
-			float oy = (320 - GlobalScope.LCD_HEIGHT) / 2f;
+			float oy = 0f;   // the text space is the centred 320-unit frame, however tall the screen
 			float width = GlobalScope.ttl.TitleLabelWidth(text);
 			float x = (480 - width) / 2f;
 			float tx = (x - ox) / GlobalScope.HW_LCD_WIDTH * TextSpaceWidth + GlobalScope.ttl.TITLE_LABEL_NUDGE_X;
-			float ty = (GlobalScope.ttl.TITLE_PROMPT_Y - oy) / GlobalScope.LCD_HEIGHT * TextSpaceHeight + GlobalScope.ttl.TITLE_LABEL_DROP;
+			float ty = (GlobalScope.ttl.TITLE_PROMPT_Y - oy) / GlobalScope.HW_LCD_HEIGHT * TextSpaceHeight + GlobalScope.ttl.TITLE_LABEL_DROP;
 			graphics.SetImageOrigin(0f, 0f);
 			graphics.SetImageRotation(0f);
 			graphics.SetImageScale(1f, 1f);
@@ -591,7 +591,7 @@ namespace OpenFF.Client
 		{
 			// LCD units to the game's 800x480 text space, the way the ortho projection maps them.
 			float ox = 0f;   // the text space is the centred 480-unit frame (WideScreen)
-			float oy = (320 - GlobalScope.LCD_HEIGHT) / 2f;
+			float oy = 0f;   // the text space is the centred 320-unit frame, however tall the screen
 			graphics.SetImageOrigin(0f, 0f);
 			graphics.SetImageRotation(0f);
 			graphics.SetImageScale(1f, 1f);
@@ -603,7 +603,7 @@ namespace OpenFF.Client
 				foreach (GlobalScope.ttl.TitleLabel label in GlobalScope.ttl.TitleLabels)
 				{
 					float tx = (label.X - ox) / GlobalScope.HW_LCD_WIDTH * TextSpaceWidth + GlobalScope.ttl.TITLE_LABEL_NUDGE_X;
-					float ty = (label.Y - oy) / GlobalScope.LCD_HEIGHT * TextSpaceHeight + GlobalScope.ttl.TITLE_LABEL_DROP;
+					float ty = (label.Y - oy) / GlobalScope.HW_LCD_HEIGHT * TextSpaceHeight + GlobalScope.ttl.TITLE_LABEL_DROP;
 					// The field_hud layout's look for the title's rows (title/row; :focus the hand's, :disabled a Continue with nothing to continue).
 					MenuStyles.Look look = FieldHud.TitleLook(label.Row == GlobalScope.ttl.TitleFocus, label.Dim);
 					if (look != null && look.Hidden) continue;

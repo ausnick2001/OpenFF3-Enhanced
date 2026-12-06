@@ -190,6 +190,9 @@ namespace OpenFF.Client
 		public static (int CX, int CY, int W, int H) Help(bool small, int width = 0)
 		{
 			Rect r = small ? Frame("help_small", 84, 4, 392, 24) : Frame("help", 4, 4, 472, 24);
+			// OpenFF: the game's short bar sits against the right edge (84 to 476): off-centre, and under the turn order's first tile (from 449).
+			// Centred at the same width (44 to 436) it clears the tiles. A layout that moves it keeps its own place.
+			if (small && r.X == 84 && r.Width == 392) r.X = 44;
 			// A set width is a short bar in the middle of the screen (a foe's name), clear of the buttons along the top.
 			if (width > 0) return BattleSizing.Help((240, r.Y + r.Height / 2, width, r.Height));
 			return BattleSizing.Help((r.X + r.Width / 2, r.Y + r.Height / 2, r.Width, r.Height));

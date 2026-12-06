@@ -80,6 +80,13 @@ internal static partial class GlobalScope
 				nameWidth_ = 0;
 			}
 
+			public void createNameWindow(string text, int width)
+			{
+				nameWidth_ = width;
+				createHelpWindow(text, 0, 0);
+				nameWidth_ = 0;
+			}
+
 			public void createHelpWindow(int _id, int page, int small)
 			{
 				// PORT: the lists' descriptions (the small bar) can be switched off; the battle's announcements (the other bar) stay.
@@ -167,6 +174,7 @@ internal static partial class GlobalScope
 			public void updateMessage(string str)
 			{
 				releaseHelpMessage();
+				messageId_ = 0;   // PORT: the words, not a message number, from here
 				strcpy(out message_, str);
 				createHelpMessage(0);
 			}

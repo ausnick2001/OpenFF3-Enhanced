@@ -89,9 +89,19 @@ internal static partial class GlobalScope
 				monster_ = null;
 			}
 
+			/// <summary>PORT: this foe has been read with Libra (the Check spell) in this battle: its HP is shown when it is aimed at.</summary>
+			public bool Scanned;
+
+			/// <summary>PORT: "now/max" of a scanned foe's HP, null while it has not been scanned.</summary>
+			public string ScannedHp()
+			{
+				return Scanned && hp() != null ? hp().getNow() + "/" + hp().getLimit() : null;
+			}
+
 			public new void initialize()
 			{
 				base.initialize();
+				Scanned = false;
 				monsterId_ = 0;
 				stolenItemId_ = -1;
 				dataState_ = 0;
@@ -358,6 +368,7 @@ internal static partial class GlobalScope
 			public void setNewMonster(int char_id, int monster_id, int root_id)
 			{
 				onIsEnable();
+				Scanned = false;
 				setBattleCharacterId((sbyte)char_id);
 				setBreed(1);
 				setMonsterId((short)root_id);

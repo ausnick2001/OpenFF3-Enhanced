@@ -1032,7 +1032,7 @@ namespace OpenFF.Client
 			int place = 0;
 			// The screen's own background (its <menu>'s style, or a sheet's menu rule): over the backdrop, behind every window.
 			string whole = screen.ScreenBackground();
-			if (whole != null) _backdropPanels.Add(screen.Definition?.Directory, screen.Id, 0, 0, GlobalScope.LCD_WIDTH, GlobalScope.LCD_HEIGHT, whole, 1, panels.Count * GlobalScope.ds.S32toFX32(32) + GlobalScope.ds.S32toFX32(8));
+			if (whole != null) _backdropPanels.Add(screen.Definition?.Directory, screen.Id, (480 - GlobalScope.LCD_WIDTH) / 2, (320 - GlobalScope.LCD_HEIGHT) / 2, GlobalScope.LCD_WIDTH, GlobalScope.LCD_HEIGHT, whole, 1, panels.Count * GlobalScope.ds.S32toFX32(32) + GlobalScope.ds.S32toFX32(8));
 			foreach (IMenuWidget w in panels)
 			{
 				ModMenuWidget m = (ModMenuWidget)w;
@@ -1929,7 +1929,7 @@ namespace OpenFF.Client
 			{
 				get
 				{
-					float sx = 800f / GlobalScope.HW_LCD_WIDTH, sy = 480f / Math.Max(1, GlobalScope.LCD_HEIGHT);
+					float sx = 800f / GlobalScope.HW_LCD_WIDTH, sy = 480f / GlobalScope.HW_LCD_HEIGHT;
 					return (X * sx, Y * sy, Width * sx, Height * sy);
 				}
 			}

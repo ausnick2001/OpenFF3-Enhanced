@@ -4,6 +4,8 @@
 
 An enhanced version of **Final Fantasy III** (3D remake) on PC in OpenFF. It runs from your own Steam or GOG copy as a native desktop game, and adds the things I always wanted while playing it: FFX style turn-based battles, a full customisable dungeon minimap, upscaled textures, encounter rate modifiers, a more aesthetically pleasing battle menu, easier to read fonts, and more!
 
+Now also on Android (experimental)! [Watch the Android release video](https://youtu.be/3Evy4ZH1lAI)
+
 <a href="https://recomplauncher.com/game/openff3-enhanced"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
 Get it on the RecompLauncher (click above), or alternatively download the latest release from the releases tab: https://github.com/ausnick2001/OpenFF3-Enhanced/releases
@@ -110,7 +112,7 @@ The easiest way to install is with the RecompLauncher (click above). However ins
 You need Windows 10 or 11 (64-bit).
 
 ### Android (experimental)
-There is an Android version for handhelds with buttons, tested so far only on an AYN Thor. On a handheld with two screens the lower screen shows the party, the minimap and the battle menus, with a row of tappable buttons (Menu, Save, Reset, Speed, Encounters, OpenFF3 Menu); apart from that row there are no touch controls. The game picks one or two screens by itself; to change it, open the OpenFF3 Menu, then Settings, then *Second screen* (Auto, Single screen or Dual screen). You still need your own copy of the game: copy your Final Fantasy III (3D remake) folder from Steam or GOG onto the device.
+There is an Android version for handhelds with buttons, tested so far only on an AYN Thor. On a handheld with two screens the lower screen shows the party, the minimap and the battle menus, with a row of tappable buttons (Menu, Save, Reset, Speed, Encounters, OpenFF3 Menu); apart from that row there are no touch controls. The game picks one or two screens by itself; to change it, open the OpenFF3 Menu, then Settings, then *Second screen* (Auto, Single screen or Dual screen). The picture fits the screen's shape (a 4:3 handheld shows more of the world above and below instead of stretching it). On Android, New Game offers to open the opening movie on YouTube, since handhelds cannot play the file smoothly. You still need your own copy of the game: copy your Final Fantasy III (3D remake) folder from Steam or GOG onto the device.
 
 1. Download `OpenFF3-Enhanced-<version>-android.apk` from [Releases](../../releases) on the device and tap it to install. Android asks you to allow installs from your browser or file manager the first time, and may say it has not seen the app before (the app does not come from the Play Store): choose *Install anyway*, under *More details* if you do not see it.
 2. Open the game and allow "All files access" when it asks, then open it again.

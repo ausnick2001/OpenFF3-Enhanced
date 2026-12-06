@@ -94,7 +94,13 @@ namespace OpenFF.Client
 						// Between turns: the party alone, unless the game is saying something (what was won, and so on), which is shown as the game draws it.
 						string said = null;
 						try { said = GlobalScope.btl.Battle2DManager.instance().helpWindow().currentText(); } catch (Exception) { }
-						if (string.IsNullOrEmpty(said)) screen = Pending(setup, 0, true);
+						screen = Pending(setup, 0, true);
+						if (!string.IsNullOrEmpty(said))
+						{
+							// The game is saying something (the spoils, "Can't escape!"): its words in the help box at the top, as in any other menu, with the party below.
+							screen.Help = said;
+							screen.Key += "|" + said;
+						}
 					}
 				}
 				if (screen == null && Environment.TickCount64 - _battleSince < 2500) { DualScreenSpike.ShowBlackout(true); return; }   // the battle's opening: never the game's own picture
@@ -302,6 +308,10 @@ namespace OpenFF.Client
 			s.TargetEnemies = enemies; s.TargetNames = names; s.TargetPicked = picked; s.TargetDim = dim; s.TargetAll = mode == 4; s.CanAll = canAll; s.CanSwitch = canSwitch;
 			s.TargetHp = new string[names.Length];
 			s.TargetCards = new DualScreenSpike.PartyCard[names.Length];
+			if (enemies)
+			{
+				for (int i = 0; i < names.Length; i++) s.TargetHp[i] = setup.SecondScreenEnemyHp(slots[i]);   // a foe read with Libra shows its HP
+			}
 			if (!enemies)
 			{
 				for (int i = 0; i < names.Length; i++)
@@ -428,7 +438,7 @@ namespace OpenFF.Client
 				if (index == command.nowCommand()) s.Selected = i;
 			}
 			s.MoreAbove = start > 0;
-			s.MoreBelow = start == 0 && GlobalScope.pl.COMMAND_MAX > rows;
+			s.MoreBelow = start < GlobalScope.pl.COMMAND_MAX - rows;   // the game's own rule for its down arrow (it scrolls more than one step)
 			List<DualScreenSpike.PartyCard> cards = new List<DualScreenSpike.PartyCard>();
 			for (byte i = 0; i < 4; i++)
 			{

@@ -241,6 +241,17 @@ internal static partial class GlobalScope
 			private BattleSystem secondSys_;
 
 			/// <summary>PORT: the target being chosen, for the second screen: which side, who can be picked (names, party slots for allies), who is picked now (one, a group or all), what is dimmed, and which of the All / Switch side buttons the game offers. False when no target is being chosen (or not yet set up).</summary>
+			/// <summary>PORT: a foe read with Libra: its HP as "now / max" for the second screen's target list (slot: its place in the monster party), null while it is unread.</summary>
+			public string SecondScreenEnemyHp(int slot)
+			{
+				try
+				{
+					BattleMonster m = secondSys_?.characterManager().monsterParty().battleMonster(slot);
+					return m != null && m.Scanned && m.hp() != null ? m.hp().getNow() + " / " + m.hp().getLimit() : null;
+				}
+				catch (Exception) { return null; }
+			}
+
 			public bool SecondScreenTargets(out bool enemies, out string[] names, out bool[] picked, out bool[] dim, out int[] slots, out int mode, out bool canAll, out bool canSwitch)
 			{
 				enemies = commandState_ == COMMAND_STATE.SELECT_ENEMY;

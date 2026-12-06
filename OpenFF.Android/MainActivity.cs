@@ -110,6 +110,7 @@ namespace OpenFF.Client
 			gdm.PreferredBackBufferWidth = Math.Max(screen.Width, screen.Height);
 			gdm.PreferredBackBufferHeight = Math.Min(screen.Width, screen.Height);
 			DisplaySettings.Load();
+			DisplaySettings.Current.Mode = "borderless";   // no windows here: the picture fills the screen (a windowed size from an earlier build is dropped)
 			gdm.DeviceCreated += delegate
 			{
 				PresentationParameters pp = gdm.GraphicsDevice.PresentationParameters;

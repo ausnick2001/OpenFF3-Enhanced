@@ -177,6 +177,36 @@ internal static partial class GlobalScope
 			/// <summary>PORT: how wide the name bar is (screen units at the game's size): wide enough for any foe's name, and well clear of the buttons along the top.</summary>
 			private const int NameBarWidth = 220;
 
+			/// <summary>PORT: the wider bar used while any foe has been scanned, for "name  HP n/n".</summary>
+			private const int ScannedBarWidth = 330;
+
+			private static string _scannedText;
+
+			private static bool _barWide;
+
+			private static void showTargetName(BattleMonster monster)
+			{
+				int nameId = monster.monster().nameId();
+				string hp = monster.ScannedHp();
+				if (hp == null) { _scannedText = null; showTargetName(nameId); return; }
+				// A foe read with Libra: its name and its HP, on the one bar.
+				string text = (dgs.msg.CMessageSys.getInstance().Main().getMessage((uint)nameId) ?? "") + "  HP " + hp;
+				HelpWindow help = Battle2DManager.instance().helpWindow();
+				if (_scannedText == text && help.messageId() == 0 && help.isActive()) return;
+				if (help.isActive() && !_barWide) help.releaseHelpWindow();   // made at the short width: made again wide enough
+				if (help.isActive())
+				{
+					if (help.isCreate()) { help.updateMessage(text); _scannedText = text; }   // else the window is still opening: the next frame
+				}
+				else
+				{
+					help.setMsdHandle(0);
+					help.createNameWindow(text, ScannedBarWidth);
+					_scannedText = text;
+					_barWide = true;
+				}
+			}
+
 			private static void showTargetName(int nameId)
 			{
 				HelpWindow help = Battle2DManager.instance().helpWindow();
@@ -189,6 +219,7 @@ internal static partial class GlobalScope
 				{
 					help.setMsdHandle(0);
 					help.createNameWindow(nameId, NameBarWidth);
+					_barWide = false;
 				}
 			}
 
@@ -205,7 +236,7 @@ internal static partial class GlobalScope
 				{
 					quiet_[type] = true;
 					cursor_[type].SetShow(false);
-					if (type == 15) showTargetName(monster.monster().nameId());
+					if (type == 15) showTargetName(monster);
 					return;
 				}
 				quiet_[type] = false;

@@ -277,7 +277,8 @@ internal static partial class GlobalScope
                 // A step of the game is running: the text is written down and drawn by FrameCapture.Replay.
                 // The face is readied all the same - the text's measuring (and the overlay's own text) wants it before the replay.
                 OpenFF.Client.TrueTypeText.Initialise(gdm.GraphicsDevice);
-                OpenFF.Client.TrueTypeText.SetViewportScale(gdm.GraphicsDevice.Viewport.Height / TextSpaceHeight);
+                Viewport recView = gdm.GraphicsDevice.Viewport;
+                OpenFF.Client.TrueTypeText.SetViewportScale(OpenFF.Client.WideScreen.FrameY(recView.Width, recView.Height).Height / TextSpaceHeight);
                 OpenFF.Client.FrameCapture.TextBegin(gdm.GraphicsDevice);
                 return;
             }
@@ -294,13 +295,14 @@ internal static partial class GlobalScope
             // and if something has narrowed it this follows.
             Viewport view = gdm.GraphicsDevice.Viewport;
             OpenFF.Client.TrueTypeText.Initialise(gdm.GraphicsDevice);
-            OpenFF.Client.TrueTypeText.SetViewportScale(view.Height / TextSpaceHeight);
-            // OpenFF: on a window wider than 16:9 (WideScreen) the 800 x 480 text space is the centred 16:9 frame, not the whole width.
+            // OpenFF: on a window that is not 16:9 (WideScreen) the 800 x 480 text space is the centred 16:9 frame, not the whole window.
             (int frameX, int frameWidth) = OpenFF.Client.WideScreen.Frame(view.Width, view.Height);
+            (int frameY, int frameHeight) = OpenFF.Client.WideScreen.FrameY(view.Width, view.Height);
+            OpenFF.Client.TrueTypeText.SetViewportScale(frameHeight / TextSpaceHeight);
             Matrix fit = Matrix.CreateScale(
                 frameWidth / TextSpaceWidth,
-                view.Height / TextSpaceHeight,
-                1f) * Matrix.CreateTranslation(frameX, 0f, 0f);
+                frameHeight / TextSpaceHeight,
+                1f) * Matrix.CreateTranslation(frameX, frameY, 0f);
 
             _fit = fit;
             spBatch.Begin(SpriteSortMode.FrontToBack, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, TextClip ?? RasterizerState.CullCounterClockwise, null, fit);

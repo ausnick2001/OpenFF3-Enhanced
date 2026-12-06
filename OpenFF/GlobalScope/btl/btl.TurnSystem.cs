@@ -2262,6 +2262,7 @@ internal static partial class GlobalScope
 					if (baseBattleCharacterFromBreed.breed() == 1)
 					{
 						BattleMonster battleMonster = static_cast<BattleMonster>(baseBattleCharacterFromBreed);
+						battleMonster.Scanned = true;   // PORT: its HP shows when it is aimed at
 						mon.MonsterMania monsterMania = mon.MonsterManager.instance().monsterManiaManager().monsterManiaForMonsterID(battleMonster.monster().monsterId());
 						monsterMania.onChecked();
 					}

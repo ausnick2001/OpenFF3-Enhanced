@@ -1118,6 +1118,10 @@ internal static partial class GlobalScope
 
 			public void initializeEscape(TurnSystem T)
 			{
+				// PORT: the command list's description may still be in the top bar (escaping by the shoulder buttons skips its release), and the game's own
+				// message ("Can't escape!", "Escaped") is only made in a free bar: free it first.
+				OpenFF.Client.CommandHelp.Release();
+				if (Battle2DManager.instance().helpWindow().isActive()) Battle2DManager.instance().helpWindow().releaseHelpWindow();
 				if (OutsideToBattle.getInstance().escape())
 				{
 					T.onPlayerEscape();

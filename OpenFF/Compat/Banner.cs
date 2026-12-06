@@ -41,8 +41,8 @@ namespace OpenFF.Client
 			{
 				if (_window == null || string.IsNullOrEmpty(_text)) return null;
 				BattleHud.Rect r = BattleHud.MapName();
-				float ox = 0f, oy = (320 - GlobalScope.LCD_HEIGHT) / 2f;   // the text space is the centred 480-unit frame (WideScreen)
-				return ((r.X - ox) / GlobalScope.HW_LCD_WIDTH * 800f, (r.Y - oy) / GlobalScope.LCD_HEIGHT * 480f, r.Width / (float)GlobalScope.HW_LCD_WIDTH * 800f, r.Height / (float)GlobalScope.LCD_HEIGHT * 480f, _text);
+				float ox = 0f, oy = 0f;   // the text space is the centred 480 x 320 frame (WideScreen)
+				return ((r.X - ox) / GlobalScope.HW_LCD_WIDTH * 800f, (r.Y - oy) / GlobalScope.HW_LCD_HEIGHT * 480f, r.Width / (float)GlobalScope.HW_LCD_WIDTH * 800f, r.Height / (float)GlobalScope.HW_LCD_HEIGHT * 480f, _text);
 			}
 		}
 
