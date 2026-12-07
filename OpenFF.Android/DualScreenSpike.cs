@@ -779,7 +779,7 @@ namespace OpenFF.Client
 				float px0 = margin + colW + 24 * s, px1 = w - margin;
 				float hintH = b.AutoKey != null ? 76 * s : 0f;
 				int count = Math.Max(1, Math.Min(4, b.Party.Length));
-				float cardGap = 12 * s, cardH = (bottom - top - hintH - cardGap * (count - 1)) / count;
+				float cardGap = 12 * s, cardH = Math.Min((bottom - top - hintH - cardGap * (count - 1)) / count, (bottom - top - hintH - cardGap * 3) / 4f);   // a card is never taller than one of four: a party of one or two keeps normal cards (stretched, their text and bars overlap)
 				for (int i = 0; i < b.Party.Length && i < 4; i++)
 				{
 					float y0 = top + i * (cardH + cardGap);
