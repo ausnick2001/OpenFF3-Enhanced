@@ -381,6 +381,11 @@ internal static partial class GlobalScope
 				{
 					m_MessageId = mm[display].createMessage((uint)msg_no, (ushort)message_pos.vx, (ushort)message_pos.vy, dgs.msg.CMessageMng.MSD_HANDLE_KIND.MSD_HANDLE_KIND_PERMANENT, MessageFont);
 				}
+				if (m_MessageId < 0)   // PORT: a text that is in no message file of this install (a .msd the copy lacks): the line is skipped, not a crash
+				{
+					OpenFF.Client.Log.First(OpenFF.Client.LogChannel.General, "message-missing", 5, () => "message " + msg_no + " is in no message file this copy of the game has (a missing .msd?): the line is skipped; Steam's Verify integrity of game files, or copying the whole folder again, puts the game's own back");
+					return false;
+				}
 				mm[display].Message(m_MessageId).setMessageColor(m_MessageColor);
 				if (BarLettering) mm[display].Message(m_MessageId).getCanvas().rgba = BarTextRgba;
 				dGSMessage = mm[display].Message(m_MessageId);

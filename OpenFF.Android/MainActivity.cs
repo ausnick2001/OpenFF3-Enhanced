@@ -91,6 +91,15 @@ namespace OpenFF.Client
 
 			ExtractAssets(app);
 
+			// A copy that lacks files the release has crashes at the first scene that needs one (a missing dialogue file, say): say so now.
+			string[] gone = MissingFiles(gameFolder, app);
+			if (gone != null && gone.Length > 0 && !IncompleteAccepted(app, gone))
+			{
+				_kept = gameFolder; _alt = candidates[0];
+				ShowIncomplete(app, gone);
+				return;
+			}
+
 			Options.Parse(new[] { "--content=" + gameFolder });
 			Log.Initialise();
 			Log.Write(LogChannel.General, "android: game files " + gameFolder + ", app folder " + app + ", " + Build.Manufacturer + " " + Build.Model + " (Android " + Build.VERSION.Release + ")");
@@ -216,6 +225,62 @@ namespace OpenFF.Client
 			}
 			using (Stream input = Assets.Open(assetPath))
 			using (FileStream output = File.Create(target)) input.CopyTo(output);
+		}
+
+		// ---- An incomplete copy of the game: found before the game starts -----------------------------------------------
+		/// <summary>The files of the release's list (files/ and sound/) that the folder lacks; null when there is no list or it cannot be read. Only looks that each file is there (no hashing: a second or two).</summary>
+		private static string[] MissingFiles(string gameFolder, string app)
+		{
+			try
+			{
+				string list = Path.Combine(app, "Data", "game-files", "ff3-steam.json.gz");
+				if (!File.Exists(list)) return null;
+				OpenFF.Content.GameFiles.Manifest m = OpenFF.Content.GameFiles.Read(list);
+				System.Collections.Generic.List<string> gone = new System.Collections.Generic.List<string>();
+				foreach (string rel in m.Files.Keys)
+				{
+					if (!rel.StartsWith("files/", StringComparison.OrdinalIgnoreCase) && !rel.StartsWith("sound/", StringComparison.OrdinalIgnoreCase)) continue;
+					if (!File.Exists(Path.Combine(gameFolder, rel))) gone.Add(rel);
+				}
+				gone.Sort(StringComparer.Ordinal);
+				AndroidLog.Info(Tag, "game files: " + gone.Count + " of the release's files are missing from " + gameFolder);
+				return gone.ToArray();
+			}
+			catch (Exception e) { AndroidLog.Error(Tag, "checking the game files: " + e); return null; }
+		}
+
+		private static string Signature(string[] gone)
+		{
+			System.Text.StringBuilder s = new System.Text.StringBuilder().Append(gone.Length);
+			for (int i = 0; i < gone.Length && i < 20; i++) s.Append('|').Append(gone[i]);
+			return s.ToString();
+		}
+
+		/// <summary>The player chose "Play anyway" for exactly this set of missing files (a different set asks again).</summary>
+		private static bool IncompleteAccepted(string app, string[] gone)
+		{
+			try { string f = Path.Combine(app, "game-files-accepted.txt"); return File.Exists(f) && File.ReadAllText(f) == Signature(gone); }
+			catch (Exception) { return false; }
+		}
+
+		private void ShowIncomplete(string app, string[] gone)
+		{
+			string sample = "";
+			for (int i = 0; i < gone.Length && i < 3; i++) sample += "\n" + gone[i];
+			string text = "OpenFF3 Enhanced\n\nYour copy of Final Fantasy III is incomplete.\n\n" + gone.Length + " files the game needs are missing from:\n" + _kept
+				+ "\n\nfor example:" + sample + "\n\nThe game would crash when it reaches them (often at the very start). Copy the whole \"Final Fantasy III\" folder again, the one that holds \"files\" and \"sound\".";
+			Screen(text,
+				MakeButton("Find the folder and copy it again", delegate
+				{
+					try { StartActivityForResult(new Intent(Intent.ActionOpenDocumentTree), PickRequest); }
+					catch (Exception e) { AndroidLog.Error(Tag, "folder picker: " + e); ShowIncomplete(app, gone); }
+				}),
+				MakeButton("Play anyway", delegate
+				{
+					try { File.WriteAllText(Path.Combine(app, "game-files-accepted.txt"), Signature(gone)); } catch (Exception e) { AndroidLog.Error(Tag, "remembering the choice: " + e); }
+					Restart.CloseApp("incomplete game files accepted");
+				}),
+				MakeButton("Close", delegate { Restart.CloseApp("incomplete game files"); }));
 		}
 
 		private void Say(string text)

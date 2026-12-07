@@ -3,6 +3,49 @@
 Unzip anywhere and run `OpenFF3 Enhanced.exe` to play. The Crystal editor is a separate download (the "Crystal editing tools" release), only for those who wish to edit the game or make mods. It needs the Steam or GOG copies of the games on the machine (Final Fantasy III the 3D remake); none of this data is in the zip or in this
 repository. Windows 10/11, x64; the .NET runtime is inside, nothing to install. The game keeps its saves and settings in a `userdata` folder beside `OpenFF3 Enhanced.exe`.
 
+## 1.1.1 - OpenFF3 Enhanced (2026-12-07)
+
+**Added**
+- **Android: the game checks your copy of the game files before it starts.** If files the Steam release has are missing (an incomplete copy), it now says so up front and offers to find the folder and copy it again, or to play anyway.
+
+**Fixed**
+- **Crash at the start of a new game on Android (falling through the hole).** It happened when the copy of the game files was incomplete and a text file the game needs was missing. The game now checks for this at start-up, and a line of text that is missing from the files is skipped (and noted in the log) instead of crashing the game.
+- **The battle command screen on the lower screen of a two-screen handheld** no longer overlaps when the party has fewer than four heroes.
+
+**Instructions**
+
+**Windows**
+
+Make sure you have Final Fantasy III 3D installed from either Steam or GOG (GOG is untested but should work). Download the zip below, unzip it anywhere, run `OpenFF3 Enhanced.exe` and play. If you already have 0.9.7 or later, the game offers this update itself; your saves and settings in `userdata` are kept.
+
+**Android (experimental)**
+
+Tested so far only on an AYN Thor and RG 406V, so expect rough edges. Apart from the row of buttons on the lower screen of a two-screen handheld there is no touch control support: it is made for handhelds with buttons (or a pad connected). You need your own copy of Final Fantasy III (3D remake) from Steam or GOG, copied onto the device.
+
+1. On the device, download `OpenFF3-Enhanced-1.1.1-android.apk` from the GitHub release page and tap it to install. Android will ask you to allow installs from your browser (or file manager) the first time, and because the app does not come from the Play Store it may also say it has not seen this app before: choose the option to install anyway (under "More details" if you do not see it).
+2. Open OpenFF3 Enhanced. It asks for "All files access" (this keeps your saves, mods and game files safe across reinstalls). Allow it and open the game again.
+3. If it says the game files were not found, choose "Yes, find them", pick your Final Fantasy III folder (the one that holds `files`, 'platforms' `sound`, the game .exe etc.) and wait for it to be copied. Or copy that folder yourself into `/sdcard/OpenFF3/FF3` (copying from Windows Explorer over a cable can take hours and skip files; `adb push` or the picker is faster and more reliable). If the copy is incomplete, the game now tells you which files are missing and offers to copy again. When the copy is done the game asks you to open it again.
+4. The game then offers the HD textures: an Android version, smaller than the PC one (about 0.8 GB to download, 1.4 GB on the device). The game closes afterwards to switch them on; open it again.
+5. The game keeps its settings, saves, logs and mods in `/sdcard/OpenFF3/app`. Updates are offered on the title screen, and Android asks you to confirm each one.
+6. The opening movie: handhelds cannot play Steam's `opening.mkv` smoothly, so when you start a New Game the game asks whether you would like to watch it on YouTube instead. Choosing yes opens Youtube in your browser, then switching back starts the game.
+
+**Steam Deck / Linux (experimental)**
+
+1. In Game Mode, make sure Final Fantasy III (the 3D remake) is installed from Steam on your Deck.
+2. Switch to Desktop Mode (Steam button > Power > Switch to Desktop).
+3. In the Deck's web browser, download `OpenFF3-Enhanced-1.1.1-linux-x64.tar.gz` from the GitHub release page.
+4. Open your Downloads folder, right-click the file and choose Extract > Extract archive here.
+5. Open the extracted folder and double-click `OpenFF3-Enhanced.desktop`. If the Deck asks whether to run or trust it, choose yes.
+6. The first time, if the game asks where Final Fantasy III is, choose the game's folder, the one that contains FF3_Win32.exe. It is usually /home/deck/.local/share/Steam/steamapps/common/FINAL FANTASY III, or /run/media/mmcblk0p1/steamapps/common/FINAL FANTASY III if the game is on your SD card. (.local is a hidden folder: press Ctrl+H in the folder window to show it.) It remembers your choice.
+
+**If double-clicking does not work**, start it from a terminal instead, the way earlier versions did: in the extracted folder, right-click an empty space and choose Open Terminal Here, then type `./openff3-enhanced.sh` and press Enter. (If it says permission denied, run `chmod +x openff3-enhanced.sh "OpenFF3 Enhanced"` once and try again.) Don't run the .dll file. Then carry on from step 6 above.
+
+If it gives an error when downloading the HD textures, they can be downloaded manually from here: https://github.com/ausnick2001/OpenFF3-Enhanced/releases/tag/hd-textures then just copy and paste into your "mods" folder in the game directory (make sure you download and extract the update into the textures folder as well, saying yes when it asks you to overwrite the files).
+
+To play from Game Mode: in Desktop Mode, open Steam, choose Games > Add a Non-Steam Game to My Library > Browse, set the file filter to All files, pick openff3-enhanced.sh and add it.
+
+This build is experimental and has had little testing on the Deck, so if something goes wrong please report it on GitHub with your logs/ff3.log.
+
 ## 1.1.0 - OpenFF3 Enhanced (2026-12-06)
 
 **Added**
