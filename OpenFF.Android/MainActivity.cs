@@ -322,9 +322,9 @@ namespace OpenFF.Client
 			if (buttons.Length > 0) buttons[0].RequestFocus();
 		}
 
-		private void AskForGameFiles(string problem)
+		private void AskForGameFiles(string problem, bool cancelled = false)
 		{
-			string text = "OpenFF3 Enhanced\n\nGame files not found.\n\n" + (problem != null ? problem + "\n\n" : "")
+			string text = "OpenFF3 Enhanced\n\n" + (cancelled ? "No folder was picked." : "Game files not found.") + "\n\n" + (problem != null ? problem + "\n\n" : "")
 				+ "Please place your \"Final Fantasy III\" folder (the one that holds \"files\" and \"sound\") into:\n" + _kept
 				+ "\n\nIf the files are already on this device, would you like to find them and copy them now?";
 			Screen(text,
@@ -347,7 +347,7 @@ namespace OpenFF.Client
 		{
 			base.OnActivityResult(requestCode, resultCode, data);
 			if (requestCode != PickRequest) return;
-			if (resultCode != Result.Ok || data?.Data == null) { AskForGameFiles(null); return; }
+			if (resultCode != Result.Ok || data?.Data == null) { AskForGameFiles(null, true); return; }
 			Android.Net.Uri tree = data.Data;
 			TextView progress = new TextView(this) { Text = "Looking in that folder...", TextSize = 18, Gravity = GravityFlags.Center, KeepScreenOn = true };
 			progress.SetTextColor(Android.Graphics.Color.White);

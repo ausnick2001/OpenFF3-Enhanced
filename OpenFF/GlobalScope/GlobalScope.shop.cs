@@ -749,6 +749,18 @@ internal static partial class GlobalScope
                 }
             }
 
+            /// <summary>PORT: Circle on the Buy or Sell list goes back up to the Buy / Sell / Exit row (the hand on the tab just left); Circle there leaves the shop.</summary>
+            public static void ReturnToCommands(CBaseShop shop, string tab)
+            {
+                try
+                {
+                    menu.Medget node = menu.MenuManager.getSingleton().root().getNodeByID(TRANSCODE(tab));
+                    if (node != null) menu.MenuManager.getSingleton().setFocuseMedget(node);
+                }
+                catch (System.Exception) { }
+                shop.setState(CBaseShop.SHOP_STATE.SHOP_STATE_SELECT_SHOP_COMMAND);
+            }
+
             public void initializeDummyCursor()
             {
                 dummyCursor_.copy(menu.MenuManager.getSingleton().GetCursor2d());
@@ -775,6 +787,7 @@ internal static partial class GlobalScope
                 SHOP_BUY_DECIDE,
                 SHOP_BUY_CANSEL,
                 SHOP_BUY_COMMAND,
+                SHOP_BUY_MENU,
                 SHOP_BUY_MAX
             }
 
@@ -785,6 +798,8 @@ internal static partial class GlobalScope
             public const SHOP_BUY SHOP_BUY_CANSEL = SHOP_BUY.SHOP_BUY_CANSEL;
 
             public const SHOP_BUY SHOP_BUY_COMMAND = SHOP_BUY.SHOP_BUY_COMMAND;
+
+            public const SHOP_BUY SHOP_BUY_MENU = SHOP_BUY.SHOP_BUY_MENU;
 
             public const SHOP_BUY SHOP_BUY_MAX = SHOP_BUY.SHOP_BUY_MAX;
 
@@ -921,14 +936,14 @@ internal static partial class GlobalScope
                 else if (wmenu.CWMenuManager.Instance().GetMenuButton().TouchButtonB())
                 {
                     menu.MenuManager.getSingleton().playSECancel();
-                    m_Buy = SHOP_BUY.SHOP_BUY_CANSEL;
+                    m_Buy = SHOP_BUY.SHOP_BUY_MENU;
                     setPhase(SHOP_STATE_PHASE.SHOP_STATE_PHASE_END);
                     dummyCursor_.SetShow(show: false);
                 }
                 else if (menu.MenuManager.getSingleton().GetCancelButtonState() == 0)
                 {
                     menu.MenuManager.getSingleton().playSECancel();
-                    m_Buy = SHOP_BUY.SHOP_BUY_CANSEL;
+                    m_Buy = SHOP_BUY.SHOP_BUY_MENU;
                     setPhase(SHOP_STATE_PHASE.SHOP_STATE_PHASE_END);
                     dummyCursor_.SetShow(show: false);
                 }
@@ -946,6 +961,7 @@ internal static partial class GlobalScope
                 {
                     case SHOP_BUY.SHOP_BUY_CANSEL:
                     case SHOP_BUY.SHOP_BUY_COMMAND:
+                    case SHOP_BUY.SHOP_BUY_MENU:
                         {
                             for (int i = 0; i < 4; i++)
                             {
@@ -964,6 +980,10 @@ internal static partial class GlobalScope
                             if (m_Buy == SHOP_BUY.SHOP_BUY_COMMAND)
                             {
                                 _CurrentShop.setState(CBaseShop.SHOP_STATE.SHOP_STATE_SELL_ITEM);
+                            }
+                            else if (m_Buy == SHOP_BUY.SHOP_BUY_MENU)
+                            {
+                                CShopStateCommandSelect.ReturnToCommands(_CurrentShop, "buy");
                             }
                             else
                             {
@@ -990,6 +1010,7 @@ internal static partial class GlobalScope
                 SHOP_SELL_DECIDE,
                 SHOP_SELL_CANSEL,
                 SHOP_SELL_COMMAND,
+                SHOP_SELL_MENU,
                 SHOP_SELL_MAX
             }
 
@@ -1000,6 +1021,8 @@ internal static partial class GlobalScope
             public const SHOP_SELL SHOP_SELL_CANSEL = SHOP_SELL.SHOP_SELL_CANSEL;
 
             public const SHOP_SELL SHOP_SELL_COMMAND = SHOP_SELL.SHOP_SELL_COMMAND;
+
+            public const SHOP_SELL SHOP_SELL_MENU = SHOP_SELL.SHOP_SELL_MENU;
 
             public const SHOP_SELL SHOP_SELL_MAX = SHOP_SELL.SHOP_SELL_MAX;
 
@@ -1088,14 +1111,14 @@ internal static partial class GlobalScope
                 else if (wmenu.CWMenuManager.Instance().GetMenuButton().TouchButtonB())
                 {
                     menu.MenuManager.getSingleton().playSECancel();
-                    m_Sell = SHOP_SELL.SHOP_SELL_CANSEL;
+                    m_Sell = SHOP_SELL.SHOP_SELL_MENU;
                     setPhase(SHOP_STATE_PHASE.SHOP_STATE_PHASE_END);
                     dummyCursor_.SetShow(show: false);
                 }
                 else if (menu.MenuManager.getSingleton().GetCancelButtonState() == 0)
                 {
                     menu.MenuManager.getSingleton().playSECancel();
-                    m_Sell = SHOP_SELL.SHOP_SELL_CANSEL;
+                    m_Sell = SHOP_SELL.SHOP_SELL_MENU;
                     setPhase(SHOP_STATE_PHASE.SHOP_STATE_PHASE_END);
                     dummyCursor_.SetShow(show: false);
                 }
@@ -1113,6 +1136,7 @@ internal static partial class GlobalScope
                 {
                     case SHOP_SELL.SHOP_SELL_CANSEL:
                     case SHOP_SELL.SHOP_SELL_COMMAND:
+                    case SHOP_SELL.SHOP_SELL_MENU:
                         {
                             for (int i = 0; i < 4; i++)
                             {
@@ -1130,6 +1154,10 @@ internal static partial class GlobalScope
                             if (m_Sell == SHOP_SELL.SHOP_SELL_COMMAND)
                             {
                                 _CurrentShop.setState(CBaseShop.SHOP_STATE.SHOP_STATE_BUY_ITEM);
+                            }
+                            else if (m_Sell == SHOP_SELL.SHOP_SELL_MENU)
+                            {
+                                CShopStateCommandSelect.ReturnToCommands(_CurrentShop, "sell");
                             }
                             else
                             {

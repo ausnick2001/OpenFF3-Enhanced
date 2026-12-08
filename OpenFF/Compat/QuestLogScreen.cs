@@ -394,10 +394,10 @@ namespace OpenFF.Client
 
 		// ---- the look (800x480 text space) ----
 
-		private static readonly Rectangle PanelRect = new Rectangle(50, 30, 700, 420);
+		private static readonly Rectangle PanelRect = new Rectangle(30, 26, 740, 428);
 		private const float ListTop = 146f, RowStep = 30f, RowH = 26f;
-		private static Rectangle RowRect(int row) => new Rectangle(PanelRect.X + 20, (int)(ListTop + row * RowStep), 250, (int)RowH);
-		private static Rectangle DetailRect => new Rectangle(PanelRect.X + 290, 146, PanelRect.Width - 316, 236);
+		private static Rectangle RowRect(int row) => new Rectangle(PanelRect.X + 20, (int)(ListTop + row * RowStep), 290, (int)RowH);
+		private static Rectangle DetailRect => new Rectangle(PanelRect.X + 330, 146, PanelRect.Width - 356, 236);
 		private static Rectangle QuestsTab => new Rectangle(PanelRect.X + 20, PanelRect.Y + 64, 120, 26);
 		private static Rectangle BossesTab => new Rectangle(PanelRect.X + 146, PanelRect.Y + 64, 124, 26);
 		private const float DividerY = 134f;
@@ -510,7 +510,10 @@ namespace OpenFF.Client
 					Rectangle r = RowRect(row);
 					bool lit = row == _selected;
 					string name = _bossTab ? (_bosses[row].Done() || ShowAll ? _bosses[row].Name : "????") : shown[row].Known ? shown[row].Name : "????";
-					UiTheme.Left(graphics, name, r.X + 52, r.Y, r.Height, rowSize, lit ? Color.White : UiTheme.Ink);
+					// The name keeps clear of the tick box: a long one steps down a size until it fits.
+					int nameSize = rowSize;
+					while (nameSize > 7 && Ui.Width(graphics, name, nameSize) > r.Width - 52 - 38) nameSize--;
+					UiTheme.Left(graphics, name, r.X + 52, r.Y, r.Height, nameSize, lit ? Color.White : UiTheme.Ink);
 				}
 				Rectangle d = DetailRect;
 				float y = d.Y;
@@ -543,17 +546,29 @@ namespace OpenFF.Client
 					y += 56;
 					if (steps)
 					{
+						// The full text must stay above the footer: step the letters (and the line spacing) down until it fits.
+						int dSize = textSize, dStep = 18;
+						float limit = foot.Y - 6;
+						while (dSize > 7)
+						{
+							float h = y;
+							if (story) h += Wrap(graphics, q.Story, dSize, d.Width).Count * dStep + 6;
+							foreach (Step st in q.Steps) h += Wrap(graphics, st.Line(), dSize, d.Width - 30).Count * dStep + 3;
+							if (h <= limit) break;
+							dSize--;
+							dStep = Math.Max(14, dStep - 1);
+						}
 						if (story)
 						{
-							foreach (string line in Wrap(graphics, q.Story, textSize, d.Width)) { UiTheme.Left(graphics, line, d.X, y, 18, textSize, UiTheme.Ink); y += 18; }
+							foreach (string line in Wrap(graphics, q.Story, dSize, d.Width)) { UiTheme.Left(graphics, line, d.X, y, 18, dSize, UiTheme.Ink); y += dStep; }
 							y += 6;
 						}
 						foreach (Step s in q.Steps)
 						{
 							bool done = q.StepDone(s);
-							List<string> lines = Wrap(graphics, s.Line(), textSize, d.Width - 30);
-							UiTheme.Left(graphics, done ? "[x]" : "[ ]", d.X, y, 18, textSize, done ? blue : UiTheme.Hint);
-							foreach (string line in lines) { UiTheme.Left(graphics, line, d.X + 30, y, 18, textSize, done ? blue : UiTheme.Hint); y += 18; }
+							List<string> lines = Wrap(graphics, s.Line(), dSize, d.Width - 30);
+							UiTheme.Left(graphics, done ? "[x]" : "[ ]", d.X, y, 18, dSize, done ? blue : UiTheme.Hint);
+							foreach (string line in lines) { UiTheme.Left(graphics, line, d.X + 30, y, 18, dSize, done ? blue : UiTheme.Hint); y += dStep; }
 							y += 3;
 						}
 					}
