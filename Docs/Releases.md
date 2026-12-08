@@ -6,8 +6,8 @@ repository. Windows 10/11, x64; the .NET runtime is inside, nothing to install. 
 ## 1.1.2 - OpenFF3 Enhanced (2026-12-08)
 
 **Added**
-- **Quest log** (pause menu > Quest log, shown once you are in a game): follows the optional side quests started by the letters from Topapa, Takka, Sara, Cid, the Four Old Men and Alus, and the optional bosses. A quest stays hidden as "????" with only the next thing it needs (such as "3/4, next letter unlocks at 25% Bestiary") until its letters are read, so nothing is spoiled. Press Enter to show more: the quest's steps, or the full story and how to finish it. Also shows the Bestiary, enemies beaten and treasure chests found.
-- **More save files:** Save and Load now begin with a list of five save files, each with the game's usual three slots and its own autosave (so 15 saves in all). File 1 is your existing `save.bin`, untouched; files 2 to 5 are new (`file2-save.bin` to `file5-save.bin` in the saves folder). On Load, a file with no saves is greyed out and cannot be picked; on Save any file can be picked, which is how a new one is begun. The file you pick stays current, so Continue and the autosave follow it. If only one file holds saves, Load goes straight to the usual three slots.
+- **SIDEQUEST LOG IS NOW HERE** (pause menu > Quest log, shown once you are in a game): follows the optional side quests started by the letters from Topapa, Takka, Sara, Cid, the Four Old Men and Alus. Also tracks the optional bosses. The sidequest flags have been deduced from the game's code so there should be no more guesswork over what triggers each letter to be available! You can choose what level of spoilers you would like by pressing triangle/Enter (from just the next steps, all the way to a full quest description, what happens and how to finish the quest). Also shows the Bestiary, enemies beaten and treasure chests found.
+- **More save files:** Save and Load now begin with a list of five save files to choose from (similar to memory card slots from the ps1/ps2 era), each with the game's usual three slots and its own autosave (so 15 saves in all). File 1 is your existing `save.bin`, untouched; files 2 to 5 are new (`file2-save.bin` to `file5-save.bin` in the saves folder). The file you pick stays current, so Continue and the autosave follow it. If only one file holds saves, Load goes straight to the usual three slots.
 
 **Changed**
 - **Update window:** when the release notes are longer than the window, it now shows how to scroll them (L and R on a pad, drawn as your own buttons; mouse wheel, Page Up / Down or Q / E on a keyboard).
@@ -48,7 +48,6 @@ If it gives an error when downloading the HD textures, they can be downloaded ma
 To play from Game Mode: in Desktop Mode, open Steam, choose Games > Add a Non-Steam Game to My Library > Browse, set the file filter to All files, pick openff3-enhanced.sh and add it.
 
 This build is experimental and has had little testing on the Deck, so if something goes wrong please report it on GitHub with your logs/ff3.log.
-
 
 ## 1.1.1 - OpenFF3 Enhanced (2026-12-07)
 
