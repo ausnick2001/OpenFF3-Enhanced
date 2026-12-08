@@ -38,7 +38,7 @@ namespace OpenFF.Client
 		/// </summary>
 		public static void SaveProfileChanged()
 		{
-			string prefix = SaveFiles.Profile != null ? SaveFiles.Profile + "-" : "";
+			string prefix = SaveFiles.Prefix;
 			// --save-dir keeps these beside the run's own saves, with the rest of what a test must not touch.
 			string root = SaveFiles.Override ?? Path.GetDirectoryName(Launch.SettingsPath);
 			OpenFF.Game.Saves.StorePath = Path.Combine(root, "saves", prefix + (GameProfile.IsFf4 ? "ff4.json" : "mods.json"));

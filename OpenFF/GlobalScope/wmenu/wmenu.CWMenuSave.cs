@@ -38,9 +38,28 @@ internal static partial class GlobalScope
 									return false;
 								}
 
+								private bool picking_;
+
+								private bool started_;
+
 								public override void initialize()
 								{
 									setFinalize(val: false);
+									started_ = false;
+									picking_ = false;
+									// OpenFF: Save asks which save file first (the list of five), then the game's own three slots.
+									if (!endingSave_ && OpenFF.Client.SaveFilePicker.Wants(false))
+									{
+										picking_ = true;
+										OpenFF.Client.SaveFilePicker.Open(false);
+										return;
+									}
+									begin();
+								}
+
+								private void begin()
+								{
+									started_ = true;
 									ds.CVram.setSubPlaneVisiblity(bg0: true, bg1: false, bg2: false, bg3: true, obj: true);
 									if (endingSave_)
 									{
@@ -73,6 +92,23 @@ internal static partial class GlobalScope
 
 								public override void run()
 								{
+									if (picking_)
+									{
+										if (OpenFF.Client.SaveFilePicker.IsOpen)
+										{
+											return;
+										}
+										picking_ = false;
+										if (OpenFF.Client.SaveFilePicker.TakeCancelled())
+										{
+											CWMenuManager.Instance().SetProcState(WMENU_PROCESS.WMENU_PROCESS_TERMINATE);
+											CWMenuManager.Instance().SetNextKind(WMENU_KIND.WMENU_KIND_MAIN_MENU);
+											return;
+										}
+										OpenFF.Client.SaveFilePicker.TakeChosen();
+										begin();
+										return;
+									}
 									menu.CMenuSaveLoad.singleton().execute();
 									if (menu.CMenuSaveLoad.singleton().isEndFlag())
 									{
@@ -154,8 +190,11 @@ internal static partial class GlobalScope
 								{
 									if (!isFinalize())
 									{
-										menu.CMenuSaveLoad.singleton().terminate();
-										menu.CMenuSaveLoad.singleton().setClearMarkVisibility(b: false);
+										if (started_)
+										{
+											menu.CMenuSaveLoad.singleton().terminate();
+											menu.CMenuSaveLoad.singleton().setClearMarkVisibility(b: false);
+										}
 										setFinalize(val: true);
 										OS_Printf("CWmenuSave . terminate : terminate world save menu.\n");
 									}

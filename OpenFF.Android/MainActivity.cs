@@ -140,6 +140,8 @@ namespace OpenFF.Client
 			BattleFeed.Attach(game);   // the battle's command menu for the second screen
 			Notices.Attach(game);
 			AbilitiesMenu.Attach(game);
+			SaveFilePicker.Attach(game);   // the save file list in front of Save and Load
+			QuestLogScreen.Attach(game);   // the side quest log (the OpenFF3 Menu's Quest log row)
 			AutoBattleHint.Attach(game);
 			DamagePopups.Attach(game);
 			TurnOrderBar.Attach(game);
@@ -359,7 +361,29 @@ namespace OpenFF.Client
 					string rootId = GameFilesCopy.FindRoot(ContentResolver, tree, Android.Provider.DocumentsContract.GetTreeDocumentId(tree));
 					if (rootId == null) { RunOnUiThread(() => AskForGameFiles("That folder has no \"files\" and \"sound\" folders in it. Pick the Final Fantasy III folder itself.")); return; }
 					Directory.CreateDirectory(_kept);
-					GameFilesCopy.Copy(ContentResolver, tree, rootId, _kept, line => RunOnUiThread(() => progress.Text = "Copying the game files\n\n" + line + "\n\nPlease keep this screen open."));
+					GameFilesCopy.CopyResult result = GameFilesCopy.Copy(ContentResolver, tree, rootId, _kept, line => RunOnUiThread(() => progress.Text = "Copying the game files\n\n" + line + "\n\nPlease keep this screen open."));
+					// Checked straight away: a copy that says "done" must not be followed by an "incomplete" screen with no explanation.
+					string app = Path.Combine(Android.OS.Environment.ExternalStorageDirectory.AbsolutePath, "OpenFF3", "app");
+					string[] still = MissingFiles(_kept, app);
+					WriteCopyReport(app, result, still);
+					if (result.Failed.Count > 0 || (still != null && still.Length > 0))
+					{
+						string more = "";
+						if (still != null) for (int i = 0; i < still.Length && i < 3; i++) more += "\n" + still[i];
+						for (int i = 0; i < result.Failed.Count && i < 3; i++) more += "\nfailed: " + result.Failed[i];
+						int nMissing = still == null ? 0 : still.Length;
+						string said = "OpenFF3 Enhanced\n\nThe folder chosen did not contain the missing " + (nMissing == 1 ? "file" : "files") + ". The folder may not have copied to your device correctly.\n\nCheck that the whole Final Fantasy III folder was copied from your PC, then pick it again."
+							+ "\n\n" + nMissing + " missing, " + result.Failed.Count + " could not be copied (" + result.Listed + " files were found in the folder you picked)." + more
+							+ "\n\nA report is in " + Path.Combine(app, "logs", "copy-report.txt");
+						RunOnUiThread(() => Screen(said,
+							MakeButton("Pick the folder again", delegate
+							{
+								try { StartActivityForResult(new Intent(Intent.ActionOpenDocumentTree), PickRequest); }
+								catch (Exception e) { AndroidLog.Error(Tag, "folder picker: " + e); }
+							}),
+							MakeButton("Close", delegate { Restart.CloseApp("game files still incomplete after the copy"); })));
+						return;
+					}
 					// Starting the game a second time in this session leaves a blank screen: the app closes and is opened again.
 					RunOnUiThread(() => Screen("OpenFF3 Enhanced\n\nThe game files are copied.\n\nThe game needs to close now. Open it again to play.",
 						MakeButton("OK", delegate { Restart.CloseApp("game files copied"); })));
@@ -370,6 +394,25 @@ namespace OpenFF.Client
 					RunOnUiThread(() => AskForGameFiles("The copy stopped: " + e.Message));
 				}
 			});
+		}
+
+		/// <summary>A note of what the last copy did (where it copied from, how many files, what failed, what is still missing), for a bug report.</summary>
+		private static void WriteCopyReport(string app, GameFilesCopy.CopyResult r, string[] still)
+		{
+			try
+			{
+				string dir = Path.Combine(app, "logs");
+				Directory.CreateDirectory(dir);
+				System.Text.StringBuilder sb = new System.Text.StringBuilder();
+				sb.AppendLine(DateTime.Now.ToString("s") + " copy report");
+				sb.AppendLine("picked folder (document id): " + r.Root);
+				sb.AppendLine("found " + r.Listed + ", copied " + r.Copied + ", already there " + r.Skipped + ", failed " + r.Failed.Count);
+				for (int i = 0; i < r.Failed.Count && i < 50; i++) sb.AppendLine("  failed: " + r.Failed[i]);
+				sb.AppendLine("still missing after the copy: " + (still == null ? "not checked" : still.Length.ToString()));
+				if (still != null) for (int i = 0; i < still.Length && i < 50; i++) sb.AppendLine("  missing: " + still[i]);
+				File.AppendAllText(Path.Combine(dir, "copy-report.txt"), sb.ToString() + "\n");
+			}
+			catch (Exception e) { AndroidLog.Error(Tag, "copy report: " + e); }
 		}
 
 		private static string FirstLines(string text, int count)

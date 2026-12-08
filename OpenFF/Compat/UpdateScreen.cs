@@ -235,6 +235,14 @@ namespace OpenFF.Client
 				int thumbY = top + (height - thumbH) * _scroll / Math.Max(1, _noteCount - _noteFit);
 				UiTheme.Box(_batch, track, new Color(0, 0, 0, 0), new Color(0, 0, 0, 120), view, 2f);
 				UiTheme.Box(_batch, new Rectangle(track.X - 1, thumbY, 6, thumbH), UiTheme.Gold, UiTheme.Gold, view, 3f);
+				// How to scroll: the pad's shoulder buttons drawn as the player's own (keyboard: words, below).
+				if (Ui.PadConnected)
+				{
+					Ui.PadButton[] sb = { QuestLogScreen.Shown(Ui.PadButton.L), QuestLogScreen.Shown(Ui.PadButton.R) };
+					string[] sw = { "Scroll up", "Scroll down" };
+					float sx = panel.Right - 50 - (Ui.HintWidth(graphics, sw[0], 8, 16, sb[0], false) + 18 + Ui.HintWidth(graphics, sw[1], 8, 16, sb[1], false));
+					for (int i = 0; i < 2; i++) { Ui.HintShape(_batch, sb[i], sx, panel.Y + 54, 16, view, false); sx += Ui.HintWidth(graphics, sw[i], 8, 16, sb[i], false) + 18; }
+				}
 			}
 			_batch.End();
 
@@ -256,6 +264,21 @@ namespace OpenFF.Client
 					_noteFit = NoteRows(rows.Length);
 					_scroll = Math.Clamp(_scroll, 0, Math.Max(0, _noteCount - _noteFit));
 					for (int i = _scroll; i < notes.Count && i < _scroll + _noteFit; i++) { UiTheme.Left(graphics, notes[i], panel.X + 50, y, 18, 8, UiTheme.Ink); y += NoteStep; }
+					if (_noteCount > _noteFit)
+					{
+						if (Ui.PadConnected)
+						{
+							Ui.PadButton[] sb = { QuestLogScreen.Shown(Ui.PadButton.L), QuestLogScreen.Shown(Ui.PadButton.R) };
+							string[] sw = { "Scroll up", "Scroll down" };
+							float sx = panel.Right - 50 - (Ui.HintWidth(graphics, sw[0], 8, 16, sb[0], false) + 18 + Ui.HintWidth(graphics, sw[1], 8, 16, sb[1], false));
+							for (int i = 0; i < 2; i++) { Ui.HintText(graphics, sb[i], sw[i], sx, panel.Y + 54, 16, 8, false); sx += Ui.HintWidth(graphics, sw[i], 8, 16, sb[i], false) + 18; }
+						}
+						else
+						{
+							string hint = "Scroll: mouse wheel, Page Up / Down or Q / E";
+							UiTheme.Left(graphics, hint, panel.Right - 50 - Ui.Width(graphics, hint, 8), panel.Y + 46, 20, 8, UiTheme.Sub);
+						}
+					}
 				}
 				else if (stage == Updates.Stage.Failed)
 				{

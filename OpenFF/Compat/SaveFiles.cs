@@ -54,14 +54,70 @@ namespace OpenFF.Client
 		}
 		private static string _profile;
 
-		/// <summary>The file's path; FF4's card data is kept apart from FF3's (ff4-save.bin), so one game's saves never show as the other's; a save profile puts its own name in front.</summary>
-		public static string PathFor(string name) => Path.Combine(Directory_, (GameProfile.IsFf4 ? "ff4-" : "") + (_profile != null ? _profile + "-" : "") + name);
+		/// <summary>How many save files there are: file 1 is the game's own save.bin, files 2 to 5 sit beside it (file2-save.bin ...), each with the game's three slots and its own autosave.</summary>
+		public const int FileCount = 5;
+
+		/// <summary>The save file in use (1 to 5). It is taken from the settings when the title starts and kept until the next time, so changing the setting never moves a game that is being played.</summary>
+		public static int ActiveFile
+		{
+			get { if (_file == 0) LatchFile(); return _file; }
+		}
+		private static int _file;
+
+		/// <summary>Takes the chosen save file from the settings (the title calls this as it starts). The mods' save chunks follow it.</summary>
+		public static bool LatchFile()
+		{
+			int wanted = GameProfile.IsFf4 ? 1 : Math.Clamp(DisplaySettings.Current.SaveFile, 1, FileCount);
+			if (wanted == _file) return false;
+			_file = wanted;
+			Log.Write(LogChannel.General, "save file: " + _file + " of " + FileCount + (_file == 1 ? " (save.bin)" : " (" + FilePrefix(_file) + "save.bin)"));
+			EngineHost.SaveProfileChanged();
+			return true;
+		}
+
+		/// <summary>Whether a mod's save profile is in use (its own files; the save file list stays out of its way).</summary>
+		public static bool ProfileActive => _profile != null;
+
+		/// <summary>Makes a save file the current one (picked in the save file list) and remembers it in settings.json. True when it changed.</summary>
+		public static bool Select(int file)
+		{
+			DisplaySettings.Current.SaveFile = Math.Clamp(file, 1, FileCount);
+			try { DisplaySettings.Current.Save(); } catch (Exception) { }
+			return LatchFile();
+		}
+
+		private static string FilePrefix(int file) => file > 1 ? "file" + file + "-" : "";
+
+		/// <summary>What goes in front of every save file's name: a save profile's own name when a mod set one, otherwise the chosen save file's (nothing for file 1, so its files are the ones that always were).</summary>
+		public static string Prefix => _profile != null ? _profile + "-" : FilePrefix(ActiveFile);
+
+		/// <summary>How many of a save file's three slots hold a save (0 when the file is not there yet).</summary>
+		public static int SlotsUsed(int file)
+		{
+			try
+			{
+				string path = Path.Combine(Directory_, FilePrefix(file) + "save.bin");
+				if (!File.Exists(path)) return 0;
+				byte[] data = File.ReadAllBytes(path);
+				int used = 0;
+				for (int slot = 0; slot < 3; slot++)
+				{
+					int at = slot * 13856 + 32;
+					if (data.Length >= at + 4 && BitConverter.ToUInt32(data, at) is 13842u or 13846u) used++;
+				}
+				return used;
+			}
+			catch (Exception) { return 0; }
+		}
+
+		/// <summary>The file's path; FF4's card data is kept apart from FF3's (ff4-save.bin), so one game's saves never show as the other's; a save profile or the chosen save file puts its own name in front.</summary>
+		public static string PathFor(string name) => Path.Combine(Directory_, (GameProfile.IsFf4 ? "ff4-" : "") + Prefix + name);
 
 		/// <summary>Whether a save file exists under a profile (null for the game's own).</summary>
 		public static bool HasSave(string profile)
 		{
 			string p = string.IsNullOrWhiteSpace(profile) ? null : profile.Trim().ToLowerInvariant();
-			string path = Path.Combine(Directory_, (GameProfile.IsFf4 ? "ff4-" : "") + (p != null ? p + "-" : "") + "save.bin");
+			string path = Path.Combine(Directory_, (GameProfile.IsFf4 ? "ff4-" : "") + (p != null ? p + "-" : FilePrefix(ActiveFile)) + "save.bin");
 			try { return File.Exists(path) && new FileInfo(path).Length > 0; } catch (Exception) { return false; }
 		}
 

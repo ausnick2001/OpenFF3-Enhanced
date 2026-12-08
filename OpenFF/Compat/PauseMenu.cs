@@ -142,7 +142,7 @@ namespace OpenFF.Client
 			List<string> rows = new List<string> { "resume" };
 			if (SceneSkip.Skippable) rows.Add("skip");   // an FF4 scene that may be skipped: Steam's click, here
 			if (AbilitiesRow) rows.Add("abilities");
-			rows.Add("settings"); rows.Add("qol"); rows.Add("map"); if (!GameProfile.IsFf4) rows.Add("text"); rows.Add("report");
+			rows.Add("settings"); rows.Add("qol"); rows.Add("map"); if (!GameProfile.IsFf4) rows.Add("text"); if (!GameProfile.IsFf4 && QuestLogScreen.Instance != null && CanLeaveToTitle) rows.Add("quests"); rows.Add("report");
 			if (CanLeaveToTitle) rows.Add("reset");
 			rows.Add("exit");
 			return rows.ToArray();
@@ -297,7 +297,7 @@ namespace OpenFF.Client
 		{
 			if (!Game.IsActive && !Drive.Active) return;   // a drive's keys come whether the window has focus or not
 			// Nothing else may own the keyboard: the text entry, the mod list, a mod's capture.
-			bool othersOwn = (TextEntry.Instance != null && TextEntry.Instance.IsActive) || ModListScreen.IsOpen || AbilitiesMenu.IsOpen || UpdateScreen.IsOpen || GameFilesScreen.IsOpen || TexturesScreen.IsOpen || EngineInput.Captured;
+			bool othersOwn = (TextEntry.Instance != null && TextEntry.Instance.IsActive) || ModListScreen.IsOpen || AbilitiesMenu.IsOpen || QuestLogScreen.IsOpen || SaveFilePicker.IsOpen || UpdateScreen.IsOpen || GameFilesScreen.IsOpen || TexturesScreen.IsOpen || EngineInput.Captured;
 			if (_page == Page.Closed)
 			{
 				if (othersOwn || RenderTest.Active) { _openEdge = OpenKeyDown(hold: true); return; }
@@ -390,6 +390,7 @@ namespace OpenFF.Client
 						string id = rows[Math.Clamp(_selected, 0, rows.Length - 1)];
 						if (id == "abilities") { Close(); AbilitiesMenu.Open(); return; }
 						if (id == "skip") { Close(); SceneSkip.SkipNow(); return; }
+						if (id == "quests") { Close(); QuestLogScreen.Open(); return; }
 						if (id == "resume") Close();
 						else if (id == "settings") { _page = Page.Settings; _selected = 0; _note = ""; }
 						else if (id == "qol") { _page = Page.Qol; _selected = 0; _note = QolNote(0); }
@@ -1085,7 +1086,7 @@ namespace OpenFF.Client
 				{
 					string[] rows = MainRows();
 					string id = rows[Math.Clamp(row, 0, rows.Length - 1)];
-					icon = id == "resume" || id == "skip" ? UiTheme.Icon.Resume : id == "abilities" ? UiTheme.Icon.Abilities : id == "settings" ? UiTheme.Icon.Settings : id == "qol" ? UiTheme.Icon.Quality : id == "map" ? UiTheme.Icon.Window : id == "text" ? UiTheme.Icon.Adjustment : id == "report" ? UiTheme.Icon.Indicator : id == "reset" ? UiTheme.Icon.Settings : UiTheme.Icon.Exit;
+					icon = id == "resume" || id == "skip" ? UiTheme.Icon.Resume : id == "abilities" || id == "quests" ? UiTheme.Icon.Abilities : id == "settings" ? UiTheme.Icon.Settings : id == "qol" ? UiTheme.Icon.Quality : id == "map" ? UiTheme.Icon.Window : id == "text" ? UiTheme.Icon.Adjustment : id == "report" ? UiTheme.Icon.Indicator : id == "reset" ? UiTheme.Icon.Settings : UiTheme.Icon.Exit;
 					return Kind.None;
 				}
 				case Page.Qol:
@@ -1509,6 +1510,7 @@ namespace OpenFF.Client
 					string[] rows = MainRows();
 					string id = rows[Math.Clamp(row, 0, rows.Length - 1)];
 					if (id == "abilities") { label = "Abilities"; value = "job ladders, free slots"; return; }
+					if (id == "quests") { label = "Quest log"; value = "side quests, optional bosses"; return; }
 					if (id == "skip") { label = "Skip scene"; value = "runs through to its end"; return; }
 					label = id == "resume" ? "Resume" : id == "settings" ? "Settings" : id == "qol" ? "Quality of Life" : id == "map" ? "Minimap" : id == "text" ? "Text and Menus" : id == "report" ? "Report a Bug / Request a Feature" : id == "reset" ? "Reset" : "Exit game";
 					if (id == "qol") value = QolSummary();

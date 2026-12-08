@@ -172,6 +172,8 @@ namespace OpenFF.Client
 				// Abilities menu for heroes on the mastery progression.
 				Notices.Attach(game);
 				AbilitiesMenu.Attach(game);
+				SaveFilePicker.Attach(game);   // the save file list in front of Save and Load
+				QuestLogScreen.Attach(game);   // the side quest log (the Esc menu's Quest log row)
 
 				// Auto battle's hint in the command turn (the key and "Auto battle", as Steam shows it).
 				AutoBattleHint.Attach(game);

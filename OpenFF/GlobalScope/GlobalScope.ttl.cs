@@ -85,6 +85,10 @@ internal static partial class GlobalScope
                 sys2d.DS2DManager.d2dGetInstance().d2dInitialize();
                 dgs.msg.CMessageSys.getInstance().initialize();
                 OpenFF.Client.SaveFiles.Profile = null;   // OpenFF: the title opens on the game's own saves; a mod's entry may switch to a profile of its own
+                if (OpenFF.Client.SaveFiles.LatchFile())   // OpenFF: and on the save file chosen in the menu (file 1 is the game's own); the slot list is read again for it
+                {
+                    card.Manager.GetInstance().SetDataNum(3, 1);
+                }
                 OpenFF.Client.PartyRestriction.Set(null);   // OpenFF: and on a party any hero may join, the story's lead as written - a game left behind takes its holds with it
                 OpenFF.Client.StoryCast.Protagonist = -1;
                 SuspendSaveDataGlobal.getSingleton().setup();
@@ -931,6 +935,14 @@ internal static partial class GlobalScope
                     cIndexNo = 0;
                     return true;
                 }
+                // OpenFF: Load asked which save file first; the file is picked, so the game's own slot screen follows (or the choice was backed out of: the title stays).
+                if (OpenFF.Client.SaveFilePicker.TakeChosen())
+                {
+                    OpenFF.Client.SaveFiles.Profile = null;
+                    cIndexNo = 1;
+                    return true;
+                }
+                OpenFF.Client.SaveFilePicker.TakeCancelled();
                 if ((ds.g_Pad.repeat() & 0x40) != 0 || (ds.g_Pad.repeat() & 0x20) != 0)
                 {
                     if (--cIndexNo < 0)
@@ -985,6 +997,11 @@ internal static partial class GlobalScope
                             return false;
                         }
                         OpenFF.Client.SaveFiles.Profile = null;   // OpenFF: the game's own saves for its own entries
+                        if (titleCommands[cIndexNo].next_part == 1 && OpenFF.Client.SaveFilePicker.Wants(true))
+                        {
+                            OpenFF.Client.SaveFilePicker.Open(true);   // OpenFF: which save file to load from, then the game's own slot screen
+                            return false;
+                        }
                         cIndexNo = titleCommands[cIndexNo].next_part;
                         return true;
                     }
@@ -1144,6 +1161,11 @@ internal static partial class GlobalScope
                             return false;
                         }
                         OpenFF.Client.SaveFiles.Profile = null;
+                        if (titleCommands[i].next_part == 1 && OpenFF.Client.SaveFilePicker.Wants(true))
+                        {
+                            OpenFF.Client.SaveFilePicker.Open(true);   // OpenFF: which save file to load from, then the game's own slot screen
+                            return false;
+                        }
                         cIndexNo = titleCommands[i].next_part;
                         return true;
                     }
