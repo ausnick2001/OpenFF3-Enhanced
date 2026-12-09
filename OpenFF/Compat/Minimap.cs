@@ -1270,7 +1270,9 @@ namespace OpenFF.Client
 			Viewport view = GraphicsDevice.Viewport;
 			int size = Math.Max(96, (int)(view.Height * Sizes[Math.Clamp(Qol.MinimapSize, 0, 2)]));
 			int margin = Math.Max(8, (int)(view.Height * 0.03f));
-			Rectangle box = new Rectangle(view.Width - size - margin, margin, size, size);
+			// The field's Menu button (touch buttons) is in the top right corner (480 x 320 units: y 4 to 44): the box starts below it, at any size.
+			int top = !whole && Pointer.FieldButtons ? Math.Max(margin, (int)Math.Round(view.Height * 50f / 320f)) : margin;
+			Rectangle box = new Rectangle(view.Width - size - margin, top, size, size);
 			if (whole) { box = new Rectangle(0, 0, view.Width, view.Height); size = Math.Min(view.Width, view.Height); }   // the second screen: the whole picture
 			float scale = view.Height * 0.00315f * Zooms[Math.Clamp(Qol.MinimapZoom, 0, Zooms.Length - 1)];   // pixels a cell: the zoom, not the size, says how much of the floor shows
 

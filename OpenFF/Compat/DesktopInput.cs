@@ -304,7 +304,7 @@ namespace OpenFF.Client
 		/// <summary>The mouse in the 800x480 view space, and whether its left button is down.</summary>
 		internal static bool MouseInView(out int x, out int y)
 		{
-			MouseState mouse = Mouse.GetState();
+			MouseState mouse = Pointer.GetState();
 			if (_game == null) { x = mouse.X; y = mouse.Y; return mouse.LeftButton == ButtonState.Pressed; }
 			MapToViewSpace(mouse.X, mouse.Y, out x, out y);
 			// OpenFF: the client's screens are drawn in the centred 16:9 frame on a wider window (WideScreen): x in the frame's 800 units.
@@ -438,7 +438,7 @@ namespace OpenFF.Client
 			if (_mouseOverlay)
 			{
 				_mouseOverlay = false;
-				_swallowMouse = Mouse.GetState().LeftButton == ButtonState.Pressed;
+				_swallowMouse = Pointer.GetState().LeftButton == ButtonState.Pressed;
 			}
 
 			UpdateMouse();
@@ -453,9 +453,11 @@ namespace OpenFF.Client
 
 		private static void UpdateMouse()
 		{
-			MouseState mouse = Mouse.GetState();
+			MouseState mouse = Pointer.GetState();
 			MapToViewSpace(mouse.X, mouse.Y, out int x, out int y);
 			bool down = mouse.LeftButton == ButtonState.Pressed;
+			// A press that starts on the touch gear (TouchGear) is the gear's: the game does not see it.
+			if (down && !_wasDown && !_swallowMouse && TouchGear.Hit(mouse.X, mouse.Y)) _swallowMouse = true;
 
 			if (_swallowMouse)
 			{

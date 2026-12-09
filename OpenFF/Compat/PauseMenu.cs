@@ -51,7 +51,7 @@ namespace OpenFF.Client
 				// Ten rows now (Touch buttons joined): the panel grows up and down, so the note under the rows (36 high) clears the hints (centred 22 above the panel's foot).
 				case Page.Text: return new Layout(new Rectangle(142, 36, 516, 434), 100, 28, 25, true);
 				// Nine rows (Health bars and their colour scheme joined): the panel grows up and down as the Text page does, so the note under the rows clears the hints.
-				case Page.BattleMenus: return new Layout(new Rectangle(142, 36, 516, 434), 100, 31, 27, true);
+				case Page.BattleMenus: return new Layout(new Rectangle(142, 36, 516, 434), 100, 28, 25, true);
 				case Page.Popups: return new Layout(new Rectangle(142, 50, 516, 390), 114, 38, 33, true);
 				case Page.Buttons: return new Layout(new Rectangle(142, 24, 516, 440), 92, 22, 19.5f, true);
 				// Nineteen rows (seventeen keys, Reset, Back): a tight step, the panel taller, so the rows and the note under them clear the hints.
@@ -361,10 +361,15 @@ namespace OpenFF.Client
 			bool mouseDown = DesktopInput.MouseInView(out int mx, out int my);
 			if (mouseDown && !_mouseWasDown)
 			{
+				// OpenFF: the button prompts at the foot are tappable: the A one confirms the highlighted row, the B one goes back.
+				bool onHint = false;
+				if (_hintBoxes != null && _hintButtons != null)
+					for (int i = 0; i < _hintBoxes.Length && !onHint; i++)
+						if (_hintBoxes[i].Contains(mx, my)) { onHint = true; if (_hintButtons[i] == Ui.PadButton.B) cancel = true; else confirm = true; }
 				Layout layout = LayoutFor(_page);
 				int row = (int)Math.Floor((my - layout.Top) / layout.Step);
 				Rectangle hit = row >= 0 && row < count ? layout.RowAt(row) : Rectangle.Empty;
-				if (hit.Contains(mx, my) && !RowDisabled(row))
+				if (!onHint && hit.Contains(mx, my) && !RowDisabled(row))
 				{
 					_selected = row; confirm = true;
 					// OpenFF: a click on a stepper's left or right arrow steps that way (a click used to step up whichever arrow it was on).
@@ -503,7 +508,7 @@ namespace OpenFF.Client
 				case Page.Map: return MapRows;
 				case Page.Text: return TextRows;
 				case Page.Popups: return PopupRows;
-				case Page.BattleMenus: return 9;
+				case Page.BattleMenus: return 10;
 				case Page.Buttons: return DsButtons.Length + 2;
 				case Page.Keymap: return KeyRows.Length + 2;
 				case Page.Quit: return 2;
@@ -693,6 +698,7 @@ namespace OpenFF.Client
 			else if (_page == Page.BattleMenus && row == 0) { canLeft = BattleSizing.Box > BattleSizing.BoxMin + 0.001; canRight = BattleSizing.Box < BattleSizing.BoxMax - 0.001; }
 			else if (_page == Page.BattleMenus && row == 1) { canLeft = BattleSizing.PartyBox > BattleSizing.BoxMin + 0.001; canRight = BattleSizing.PartyBox < BattleSizing.BoxMax - 0.001; }
 			else if (_page == Page.BattleMenus && row == 2) { canLeft = BattleSizing.Text > BattleSizing.TextMin + 0.001; canRight = BattleSizing.Text < BattleSizing.TextMax - 0.001; }
+			else if (_page == Page.BattleMenus && row == 8) { canLeft = Qol.S.BattleCameraBehind; canRight = !Qol.S.BattleCameraBehind; }
 			else if (_page == Page.BattleMenus && row == 6) { canLeft = HealthBars.Mode > HealthBars.Off; canRight = HealthBars.Mode < HealthBars.Long; }
 			else if (_page == Page.BattleMenus && row == 7) { canLeft = HealthBars.Mode != HealthBars.Off && HealthBars.Scheme > 0; canRight = HealthBars.Mode != HealthBars.Off && HealthBars.Scheme < HealthBars.SchemeNames.Length - 1; }
 			else if (_page == Page.Popups && row == 3) ShadowEnds(q.DamagePopupShadow > 0, q.DamagePopupShadow, out canLeft, out canRight);
@@ -734,7 +740,7 @@ namespace OpenFF.Client
 		// ---- battle menus ----
 
 		// Menu size, Party menu size, Text size, Back. The note under them is always the one warning: the windows are made as a battle begins.
-		private static string BattleNote(int row) => row == 7 ? "Colour scheme for health bars" : row == 6 ? "A bar for each hero's health on the party panel" : row == 5 ? "Shows who acts next down the right side of the battle screen" : row == 4 ? "No name lists when choosing a target: the hand points at them instead" : row == 3 ? "Condenses battle menus by reducing empty space" : "Changing size mid-battle will lead to visual glitches until the next battle";
+		private static string BattleNote(int row) => row == 8 ? "Classic: the overhead view throughout. Behind (Vanilla): behind the party, as in the original game" : row == 7 ? "Colour scheme for health bars" : row == 6 ? "A bar for each hero's health on the party panel" : row == 5 ? "Shows who acts next down the right side of the battle screen" : row == 4 ? "No name lists when choosing a target: the hand points at them instead" : row == 3 ? "Condenses battle menus by reducing empty space" : "Changing size mid-battle will lead to visual glitches until the next battle";
 
 		private void ChangeBattle(int row, int by, bool confirm)
 		{
@@ -755,7 +761,8 @@ namespace OpenFF.Client
 					if (m > last) m = confirm ? 0 : last;
 					q.HealthBarColours = Math.Clamp(m, 0, last); Qol.Changed("health bar colour scheme " + HealthBars.SchemeNames[q.HealthBarColours].ToLowerInvariant()); break;
 				}
-				case 8:
+				case 8: q.BattleCameraBehind = confirm ? !q.BattleCameraBehind : by > 0; Qol.Changed("battle camera " + (q.BattleCameraBehind ? "behind (vanilla)" : "classic")); break;
+				case 9:
 					if (confirm) { _page = Page.Text; _selected = 7; _note = ""; DisplaySettings.Current.Save(); }
 					return;
 			}
@@ -1074,6 +1081,8 @@ namespace OpenFF.Client
 
 		/// <summary>The steppers' boxes as the page was last drawn, in the menu's 800 x 480 units (empty for a row that is not one).</summary>
 		private static Rectangle[] _stepBoxes;
+		private static Rectangle[] _hintBoxes;          // where the foot's button prompts are, for a tap on one (touch)
+		private static Ui.PadButton[] _hintButtons;
 
 		/// <summary>A row's icon, what it shows on its right, whether a switch is on, and a muted word beside it ("as the game plays").</summary>
 		private Kind RowKind(int row, out UiTheme.Icon? icon, out bool on, out string hint)
@@ -1133,6 +1142,7 @@ namespace OpenFF.Client
 						case 5: icon = UiTheme.Icon.Indicator; on = Qol.S.TurnOrderBar; return Kind.Switch;
 						case 6: icon = UiTheme.Icon.Indicator; return Kind.Stepper;
 						case 7: icon = UiTheme.Icon.Indicator; return Kind.Stepper;
+						case 8: icon = UiTheme.Icon.Window; return Kind.Stepper;
 						default: icon = UiTheme.Icon.Back; return Kind.None;
 					}
 				case Page.Popups:
@@ -1288,6 +1298,15 @@ namespace OpenFF.Client
 				}
 			}
 			finally { TrueTypeText.TitleFace = false; }
+
+			// The prompts' places, a generous box round each, for a tap (Update reads these next frame).
+			_hintBoxes = new Rectangle[hints.Length];
+			_hintButtons = new Ui.PadButton[hints.Length];
+			for (int i = 0; i < hints.Length; i++)
+			{
+				_hintButtons[i] = hints[i].Item1;
+				_hintBoxes[i] = new Rectangle((int)hintX[i] - 14, (int)hintY - 10, (int)Math.Ceiling(Ui.HintWidth(graphics, hints[i].Item2, hintSize, 22, hints[i].Item1)) + 28, 22 + 20);
+			}
 
 			_batch.Begin(SpriteSortMode.Deferred, BlendState.NonPremultiplied, SamplerState.LinearWrap);
 			UiTheme.Panel(_batch, panel, view);
@@ -1580,6 +1599,7 @@ namespace OpenFF.Client
 						case 5: label = "Turn order bar"; value = Qol.S.TurnOrderBar ? "On" : "Off"; return;
 						case 6: label = "Health bars"; value = HealthBars.Names[HealthBars.Mode]; return;
 						case 7: label = "Colour scheme"; value = HealthBars.SchemeNames[HealthBars.Scheme]; return;
+						case 8: label = "Camera"; value = Qol.S.BattleCameraBehind ? "Behind (Vanilla)" : "Classic"; return;
 						default: label = "Back"; return;
 					}
 				}

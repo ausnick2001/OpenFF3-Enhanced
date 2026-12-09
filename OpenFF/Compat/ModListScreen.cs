@@ -100,7 +100,7 @@ namespace OpenFF.Client
 			Instance._dirty = false;
 			Instance._open = true;
 			Instance._previousKeys = Keyboard.GetState();
-			Instance._previousMouse = Mouse.GetState();
+			Instance._previousMouse = Pointer.GetState();
 			// The press that chose "Mods" on the title is still down: it must not also toggle the first mod.
 			Instance._previousPad = DesktopInput.RawPadBits();
 			Instance._injectedBefore.Clear();
@@ -231,7 +231,7 @@ namespace OpenFF.Client
 				return;
 			}
 			KeyboardState keys = Keyboard.GetState();
-			MouseState mouse = Mouse.GetState();
+			MouseState mouse = Pointer.GetState();
 			bool shift = keys.IsKeyDown(Keys.LeftShift) || keys.IsKeyDown(Keys.RightShift);
 			// A game pad drives the list as the keys do: the d-pad or stick, A toggles, B closes, the shoulders move a mod.
 			int pad = DesktopInput.RawPadBits(), padEdge = pad & ~_previousPad;

@@ -117,7 +117,7 @@ namespace OpenFF.Client
 			_yes = true;
 			_keysBefore = Keyboard.GetState();
 			_escBefore = _keysBefore.IsKeyDown(Keys.Escape);
-			_clickBefore = Mouse.GetState().LeftButton == ButtonState.Pressed;
+			_clickBefore = global::OpenFF.Client.Pointer.GetState().LeftButton == ButtonState.Pressed;
 			_padBefore = DesktopInput.RawPadBits(defaultPad: true);
 			return true;
 		}
@@ -142,7 +142,7 @@ namespace OpenFF.Client
 			_newGameAfter = thenNewGame;
 			// What is held now (the press that chose the entry) does not skip it.
 			_keysBefore = Keyboard.GetState();
-			_mouseBefore = Mouse.GetState().LeftButton == ButtonState.Pressed;
+			_mouseBefore = global::OpenFF.Client.Pointer.GetState().LeftButton == ButtonState.Pressed;
 			_padBefore = DesktopInput.RawPadBits();
 			_startedAt = Environment.TickCount64;
 		}
@@ -183,7 +183,7 @@ namespace OpenFF.Client
 				if (!_keysBefore.IsKeyDown(k)) key = true;
 			}
 			_keysBefore = keys;
-			bool mouse = Mouse.GetState().LeftButton == ButtonState.Pressed;
+			bool mouse = global::OpenFF.Client.Pointer.GetState().LeftButton == ButtonState.Pressed;
 			bool click = mouse && !_mouseBefore;
 			_mouseBefore = mouse;
 			int pad = DesktopInput.RawPadBits();
@@ -239,7 +239,7 @@ namespace OpenFF.Client
 			{
 				Microsoft.Xna.Framework.Game game = GlobalScope.m_Graphics.getGame();
 				active = game.IsActive;
-				Microsoft.Xna.Framework.Input.MouseState m = Mouse.GetState();
+				Microsoft.Xna.Framework.Input.MouseState m = global::OpenFF.Client.Pointer.GetState();
 				Microsoft.Xna.Framework.Rectangle client = game.Window.ClientBounds;
 				if (client.Width > 0 && client.Height > 0)
 				{
@@ -255,7 +255,7 @@ namespace OpenFF.Client
 			bool esc = Keyboard.GetState().IsKeyDown(Keys.Escape) || DesktopInput.Injected.Contains(Keys.Escape);
 			bool escEdge = esc && !_escBefore;
 			_escBefore = esc;
-			bool click = active && Mouse.GetState().LeftButton == ButtonState.Pressed;
+			bool click = active && global::OpenFF.Client.Pointer.GetState().LeftButton == ButtonState.Pressed;
 			bool clickEdge = click && !_clickBefore;
 			_clickBefore = click;
 

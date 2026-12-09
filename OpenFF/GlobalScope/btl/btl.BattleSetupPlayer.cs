@@ -373,10 +373,10 @@ internal static partial class GlobalScope
 				groupWindow_.createTargetWindow(array[3], size2);
 				// PORT: under auto battle the camera stays on the fight (OpenFF.Client.AutoBattle.HoldsCamera): no cut back to
 				// the command view between rounds, nobody choosing there.
-				if (!OutsideToBattle.getInstance().isFreeMode() && OutsideToBattle.getInstance().battleCamera() != BATTLE_CAMERA.COMMAND_CAMERA
+				if (!OutsideToBattle.getInstance().isFreeMode() && OutsideToBattle.getInstance().battleCamera() != OpenFF.Client.AutoBattle.CommandView
 					&& !OpenFF.Client.AutoBattle.HoldsCamera)
 				{
-					OutsideToBattle.getInstance().setBattleCamera(BATTLE_CAMERA.COMMAND_CAMERA);
+					OutsideToBattle.getInstance().setBattleCamera(OpenFF.Client.AutoBattle.CommandView);
 				}
 			}
 

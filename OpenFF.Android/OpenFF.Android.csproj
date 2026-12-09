@@ -12,8 +12,8 @@
     <AssemblyName>OpenFF3Enhanced.Android</AssemblyName>
     <ApplicationId>com.openff.ff3enhanced</ApplicationId>
     <ApplicationTitle>OpenFF3 Enhanced</ApplicationTitle>
-    <ApplicationVersion>6</ApplicationVersion>
-    <ApplicationDisplayVersion>1.1.3</ApplicationDisplayVersion>
+    <ApplicationVersion>7</ApplicationVersion>
+    <ApplicationDisplayVersion>1.1.4</ApplicationDisplayVersion>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
@@ -81,6 +81,8 @@
   <ItemGroup>
     <!-- The client's own Data folder (menus, hud, ui, the Steam cell geometry): packed in the APK, copied out at the first start. -->
     <AndroidAsset Include="..\OpenFF\Data\**" Link="Assets\Data\%(RecursiveDir)%(Filename)%(Extension)" />
+    <!-- Textures the Android HD pack gets wrong (its halved copy has stray pixels): the originals, written over the pack's copies at every start (MainActivity.FixPackTextures). -->
+    <AndroidAsset Include="PackFixes\**" Link="Assets\PackFixes\%(RecursiveDir)%(Filename)%(Extension)" />
     <!-- The picture on the second screen when there is no minimap: copied out with the rest of Data\ui. -->
     <AndroidAsset Include="bottom-title.png" Link="Assets\Data\ui\bottom-title.png" />
     <!-- The text fonts and the pad button pictures that the desktop build ships beside the exe. -->

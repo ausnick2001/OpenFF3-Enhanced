@@ -47,7 +47,7 @@ namespace OpenFF.Client
 			bool active = game != null && game.IsActive;
 			int pad = DesktopInput.RawPadBits(defaultPad: true);
 			bool esc = (active && Keyboard.GetState().IsKeyDown(Keys.Escape)) || DesktopInput.Injected.Contains(Keys.Escape);
-			MouseState mouse = Mouse.GetState();
+			MouseState mouse = Pointer.GetState();
 			bool inWindow = false;
 			float mx = 0, my = 0;
 			if (game != null)

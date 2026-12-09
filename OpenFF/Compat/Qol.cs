@@ -64,6 +64,7 @@ namespace OpenFF.Client
 
 		/// <summary>Whether the touch screen's on-screen buttons are drawn and answer a touch (the menu's Touch buttons).</summary>
 		public static bool TouchButtons => S.TouchButtons;
+		public static bool BattleCameraBehind => S.BattleCameraBehind;
 
 		/// <summary>The game's transition sound (sound bank 1, sounds 0 and 1) - played unless the player has turned it off.</summary>
 		public static void TransitionSound(int bank, int sound)

@@ -194,8 +194,27 @@ namespace OpenFF.Client
 			// Centred at the same width (44 to 436) it clears the tiles. A layout that moves it keeps its own place.
 			if (small && r.X == 84 && r.Width == 392) r.X = 44;
 			// A set width is a short bar in the middle of the screen (a foe's name), clear of the buttons along the top.
-			if (width > 0) return BattleSizing.Help((240, r.Y + r.Height / 2, width, r.Height));
-			return BattleSizing.Help((r.X + r.Width / 2, r.Y + r.Height / 2, r.Width, r.Height));
+			if (width > 0)
+			{
+				var name = BattleSizing.Help((240, r.Y + r.Height / 2, width, r.Height));
+				if (!Qol.TouchButtons) return name;
+				// OpenFF: with the touch buttons on, Back is at the left and Group / All / Player along the right: the name bar sits in the gap between them,
+				// and when a long name (or a scan's name and HP) is wider than the gap it drops just below the buttons instead.
+				var backBtn = BattleSizing.TargetCorner(0, 0, 80, 40);
+				var groupBtn = BattleSizing.TargetCorner(240, 0, 80, 40);
+				int lo = backBtn.X + backBtn.W + 3, hi = groupBtn.X - 3;
+				if (name.W <= hi - lo) return ((lo + hi) / 2, name.CY, name.W, name.H);
+				return (name.CX, backBtn.Y + backBtn.H + 3 + name.H / 2, name.W, name.H);
+			}
+			var bar = BattleSizing.Help((r.X + r.Width / 2, r.Y + r.Height / 2, r.Width, r.Height));
+			if (Qol.TouchButtons)
+			{
+				// OpenFF: the touch Back button sits at the top left, over the bar's left end (the wide bar, or the small one the spell list uses): the bar starts to the right of it.
+				var back = BattleSizing.TargetCorner(0, 0, 80, 40);
+				int left = bar.CX - bar.W / 2, right = bar.CX + bar.W / 2, clear = back.Item1 + back.Item3 + 3;
+				if (left < clear && clear < right - 40) return ((clear + right) / 2, bar.CY, right - clear, bar.H);
+			}
+			return bar;
 		}
 
 		// ---- the field's windows (field_hud in WorldDefine.xbn) ----

@@ -184,6 +184,21 @@ internal static partial class GlobalScope
 
 			private static bool _barWide;
 
+			/// <summary>PORT: the width the name bar was made at, so a longer or shorter name makes it again.</summary>
+			private static int _barWidth;
+
+			/// <summary>PORT: the name bar only as wide as its words need (at the game's size, before the menu size), never wider than max.</summary>
+			private static int FitWidth(string text, int max)
+			{
+				try
+				{
+					float k = OpenFF.Client.BattleSizing.Letters / OpenFF.Client.BattleSizing.Box;
+					int w = (int)Math.Ceiling(getStringWidth(text ?? "", 12) * k) + 28;
+					return Math.Max(60, Math.Min(max, w));
+				}
+				catch (Exception) { return max; }
+			}
+
 			private static void showTargetName(BattleMonster monster)
 			{
 				int nameId = monster.monster().nameId();
@@ -192,8 +207,9 @@ internal static partial class GlobalScope
 				// A foe read with Libra: its name and its HP, on the one bar.
 				string text = (dgs.msg.CMessageSys.getInstance().Main().getMessage((uint)nameId) ?? "") + "  HP " + hp;
 				HelpWindow help = Battle2DManager.instance().helpWindow();
-				if (_scannedText == text && help.messageId() == 0 && help.isActive()) return;
-				if (help.isActive() && !_barWide) help.releaseHelpWindow();   // made at the short width: made again wide enough
+				int width = FitWidth(text, ScannedBarWidth);
+				if (_scannedText == text && help.messageId() == 0 && help.isActive() && _barWidth == width) return;
+				if (help.isActive() && (!_barWide || _barWidth != width)) help.releaseHelpWindow();   // made at another width: made again to fit
 				if (help.isActive())
 				{
 					if (help.isCreate()) { help.updateMessage(text); _scannedText = text; }   // else the window is still opening: the next frame
@@ -201,16 +217,19 @@ internal static partial class GlobalScope
 				else
 				{
 					help.setMsdHandle(0);
-					help.createNameWindow(text, ScannedBarWidth);
+					help.createNameWindow(text, width);
 					_scannedText = text;
 					_barWide = true;
+					_barWidth = width;
 				}
 			}
 
 			private static void showTargetName(int nameId)
 			{
 				HelpWindow help = Battle2DManager.instance().helpWindow();
-				if (help.messageId() == nameId && help.isActive()) return;
+				int width = FitWidth(dgs.msg.CMessageSys.getInstance().Main().getMessage((uint)nameId) ?? "", NameBarWidth);
+				if (help.messageId() == nameId && help.isActive() && _barWidth == width) return;
+				if (help.isActive() && (_barWide || _barWidth != width)) help.releaseHelpWindow();   // made for another name's length: made again to fit
 				if (help.isActive())
 				{
 					if (help.isCreate()) help.updateMessage(nameId, 0);   // else the window is still opening: the next frame
@@ -218,8 +237,9 @@ internal static partial class GlobalScope
 				else
 				{
 					help.setMsdHandle(0);
-					help.createNameWindow(nameId, NameBarWidth);
+					help.createNameWindow(nameId, width);
 					_barWide = false;
+					_barWidth = width;
 				}
 			}
 

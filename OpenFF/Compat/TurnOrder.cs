@@ -186,7 +186,10 @@ namespace OpenFF.Client
 		{
 			try
 			{
-				return !e.Skipped && !e.Down && e.Who != null && e.Who.isEnable() && !IsDown(e.Who) && !e.Who.flag(btl.PLAYER_FLAG.PF_DEAD) && !e.Who.flag(btl.PLAYER_FLAG.PF_ESCAPE);
+				// A monster stays on the bar until it has finished vanishing from the battle (the game switches it off, isEnable, only then):
+				// going down at the hit would give away the outcome before its animation plays. A hero's tile goes as soon as they fall.
+				bool monster = e.Who is btl.BattleMonster;
+				return !e.Skipped && (monster || !e.Down) && e.Who != null && e.Who.isEnable() && (monster || (!IsDown(e.Who) && !e.Who.flag(btl.PLAYER_FLAG.PF_DEAD))) && !e.Who.flag(btl.PLAYER_FLAG.PF_ESCAPE);
 			}
 			catch (Exception) { return false; }
 		}
@@ -198,9 +201,11 @@ namespace OpenFF.Client
 		private const float TextSpaceHeight = 480f;
 		// In the game's 480 x 320 units: a tile, the gap between tiles, the right margin, the top of the column, the
 		// shift of the one acting now. The party's box starts near y 254, so ten tiles fit above it.
-		private const float Tile = 20f, Gap = 2f, Margin = 6f, Top = 12f, Proud = 5f;
+		private const float Tile = 20f, Gap = 2f, Margin = 6f, Top = 32f, Proud = 5f;
 		/// <summary>The top of the column: lower, clear of the buttons along the top of the target screen (All / Player: 40 units high at the game's menu size, drawn a little shorter), when the menu's Touch buttons is on.</summary>
-		private static float TopY => Qol.TouchButtons ? Math.Max(Top, 36f * BattleSizing.Box + 3f) : Top;
+		private static float TopY => Math.Max(Math.Max(Top, HelpBottom + 4f), Qol.TouchButtons ? 36f * BattleSizing.Box + 3f : 0f);
+		/// <summary>The bottom edge of the battle's wide help (info) bar along the top, in the game's 480 x 320 units: the column starts below it.</summary>
+		private static float HelpBottom { get { try { var h = BattleHud.Help(false); return h.CY + h.H / 2f; } catch (Exception) { return 28f; } } }
 		private const int TextSize = 9;
 
 		private SpriteBatch _batch;

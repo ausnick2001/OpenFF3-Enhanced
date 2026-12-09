@@ -117,6 +117,8 @@ namespace OpenFF.Client
 			[JsonPropertyName("transitionSounds")] public bool TransitionSounds { get; set; } = true;
 			/// <summary>The touch screen's on-screen buttons in the menus (Back, the player switch) and the battle's target windows (Back, Player / Enemy, All, Group); false takes them down, the pad and keys still do it all.</summary>
 			[JsonPropertyName("touchButtons")] public bool TouchButtons { get; set; } = true;
+			/// <summary>Turn-by-turn battles keep the camera on the fight's own view, behind the party, as the original game shows it while heroes and foes act; false keeps the command view (from above, the mod's way) throughout.</summary>
+			[JsonPropertyName("battleCameraBehind")] public bool BattleCameraBehind { get; set; }
 			/// <summary>The Config screen's Battle Menu row: Clear lets the field show through the battle's windows, Opaque (the default) keeps them solid.</summary>
 			[JsonPropertyName("battleMenuClear")] public bool BattleMenuClear { get; set; }
 			/// <summary>The descriptions in the bar at the top of the battle screen (commands, spells, songs, items): 0 off, 1 minimal (the obvious commands, like Attack and Guard, show none), 2 on.</summary>

@@ -241,7 +241,7 @@ namespace OpenFF.Client
 					Ui.PadButton[] sb = { QuestLogScreen.Shown(Ui.PadButton.L), QuestLogScreen.Shown(Ui.PadButton.R) };
 					string[] sw = { "Scroll up", "Scroll down" };
 					float sx = panel.Right - 50 - (Ui.HintWidth(graphics, sw[0], 8, 16, sb[0], false) + 18 + Ui.HintWidth(graphics, sw[1], 8, 16, sb[1], false));
-					for (int i = 0; i < 2; i++) { Ui.HintShape(_batch, sb[i], sx, panel.Y + 54, 16, view, false); sx += Ui.HintWidth(graphics, sw[i], 8, 16, sb[i], false) + 18; }
+					for (int i = 0; i < 2; i++) { Ui.HintShape(_batch, sb[i], sx, panel.Y + 24, 16, view, false); sx += Ui.HintWidth(graphics, sw[i], 8, 16, sb[i], false) + 18; }
 				}
 			}
 			_batch.End();
@@ -271,12 +271,12 @@ namespace OpenFF.Client
 							Ui.PadButton[] sb = { QuestLogScreen.Shown(Ui.PadButton.L), QuestLogScreen.Shown(Ui.PadButton.R) };
 							string[] sw = { "Scroll up", "Scroll down" };
 							float sx = panel.Right - 50 - (Ui.HintWidth(graphics, sw[0], 8, 16, sb[0], false) + 18 + Ui.HintWidth(graphics, sw[1], 8, 16, sb[1], false));
-							for (int i = 0; i < 2; i++) { Ui.HintText(graphics, sb[i], sw[i], sx, panel.Y + 54, 16, 8, false); sx += Ui.HintWidth(graphics, sw[i], 8, 16, sb[i], false) + 18; }
+							for (int i = 0; i < 2; i++) { Ui.HintText(graphics, sb[i], sw[i], sx, panel.Y + 24, 16, 8, false); sx += Ui.HintWidth(graphics, sw[i], 8, 16, sb[i], false) + 18; }
 						}
 						else
 						{
 							string hint = "Scroll: mouse wheel, Page Up / Down or Q / E";
-							UiTheme.Left(graphics, hint, panel.Right - 50 - Ui.Width(graphics, hint, 8), panel.Y + 46, 20, 8, UiTheme.Sub);
+							UiTheme.Left(graphics, hint, panel.Right - 50 - Ui.Width(graphics, hint, 8), panel.Y + 24, 20, 8, UiTheme.Sub);
 						}
 					}
 				}

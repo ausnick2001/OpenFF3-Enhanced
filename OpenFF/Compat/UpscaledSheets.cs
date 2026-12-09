@@ -18,7 +18,7 @@ namespace OpenFF.Client
 		// ship and cursor sheets, which the world map draws as cells over their sheets.
 		private static readonly HashSet<string> Names = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
 		{
-			"icon_yubi", "icon_8dot", "fukidashi", "fukidashi_2",
+			"icon_yubi", "icon_8dot", "m009_menubutton_i", "fukidashi", "fukidashi_2",
 			"map_marker_02", "map_marker_03", "map_marker_04", "map_marker_05", "map_marker_06", "map_marker_07", "map_marker_08", "map_marker_09", "map_marker_10",
 			"w_map_mark", "w_map_ship01", "w_map_ship02", "w_map_ship03"
 		};

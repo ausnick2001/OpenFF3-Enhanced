@@ -47,7 +47,7 @@ namespace OpenFF.Client
 				return;
 			}
 
-			MouseState mouse = Mouse.GetState();
+			MouseState mouse = Pointer.GetState();
 			Rectangle client = _game.Window.ClientBounds;
 			float x = client.Width > 0 ? mouse.X * OpenFF.InputState.ScreenWidth / client.Width : mouse.X;
 			float y = client.Height > 0 ? mouse.Y * OpenFF.InputState.ScreenHeight / client.Height : mouse.Y;

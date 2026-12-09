@@ -90,6 +90,8 @@ namespace OpenFF.Client
 			}
 
 			ExtractAssets(app);
+			FixAppFiles(app);
+			FixPackTextures(app);
 
 			// A copy that lacks files the release has crashes at the first scene that needs one (a missing dialogue file, say): say so now.
 			string[] gone = MissingFiles(gameFolder, app);
@@ -130,12 +132,14 @@ namespace OpenFF.Client
 
 			// The desktop's components that make sense here; the updater, the texture offers, the mod list, the pause
 			// menu, the screenshot grabber and the debug overlay wait for later steps.
+			Pointer.SingleScreen = () => !DualScreenSpike.Active;   // the field's Map and Menu buttons show on a single screen
 			DesktopInput.Attach(game);
 			TextEntry.Attach(game);
 			ModListScreen.Attach(game);   // the title's entries (Play opening FMV, Mods)
 			PauseMenu.Attach(game);       // the client's menu: Esc, or the pad's Start held
 			QolIndicator.Attach(game);
 			PerfOverlay.Attach(game);
+			TouchGear.Attach(game);   // the gear that opens the OpenFF3 menu on a touch screen
 			PartyFeed.Attach(game);   // the party for the second screen
 			BattleFeed.Attach(game);   // the battle's command menu for the second screen
 			Notices.Attach(game);
@@ -207,13 +211,82 @@ namespace OpenFF.Client
 		{
 			string marker = Path.Combine(app, ".assets-installed");
 			string stamp = PackageManager.GetPackageInfo(PackageName, 0).LastUpdateTime.ToString();
-			try { if (File.Exists(marker) && File.ReadAllText(marker) == stamp && Directory.Exists(Path.Combine(app, "Data")) && Directory.Exists(Path.Combine(app, "fonts"))) return; } catch (Exception) { }
+			try { if (File.Exists(marker) && File.ReadAllText(marker) == stamp && Directory.Exists(Path.Combine(app, "Data")) && Directory.Exists(Path.Combine(app, "fonts"))) { Log.Write(LogChannel.General, "android: Data already copied for this install (" + stamp + ")"); return; } } catch (Exception) { }
+			Log.Write(LogChannel.General, "android: copying Data, fonts and pad-icons out of the APK (" + stamp + ")");
 			foreach (string folder in new[] { "Data", "fonts", "pad-icons" })
 			{
 				try { CopyAsset(folder, Path.Combine(app, folder)); }
 				catch (Exception e) { Log.Write(LogChannel.General, "android: copying " + folder + ": " + e.Message); }
 			}
 			File.WriteAllText(marker, stamp);
+		}
+
+		/// <summary>
+		/// The HD pack's own copy of a texture that is wrong (PackFixes in the APK, one PNG per sheet) replaced with the right one, at every start:
+		/// only in a mod folder that already has a textures folder, and only where the file differs in size (so it is cheap once done).
+		/// </summary>
+		private void FixPackTextures(string app)
+		{
+			try
+			{
+				string[] names = Assets.List("PackFixes");
+				string mods = Path.Combine(app, "mods");
+				if (names == null || names.Length == 0 || !Directory.Exists(mods)) return;
+				foreach (string mod in Directory.GetDirectories(mods))
+				{
+					string textures = Path.Combine(mod, "textures");
+					if (!Directory.Exists(textures)) continue;
+					foreach (string name in names)
+					{
+						string target = Path.Combine(textures, name);
+						byte[] fixedCopy;
+						using (Stream input = Assets.Open("PackFixes/" + name))
+						using (MemoryStream held = new MemoryStream()) { input.CopyTo(held); fixedCopy = held.ToArray(); }
+						if (File.Exists(target) && new FileInfo(target).Length == fixedCopy.Length) continue;
+						string temp = target + ".tmp";
+						File.WriteAllBytes(temp, fixedCopy);
+						File.Delete(target);
+						File.Move(temp, target);
+						Log.Write(LogChannel.General, "android: the HD pack's " + name + " replaced with the fixed copy");
+					}
+				}
+			}
+			catch (Exception e) { Log.Write(LogChannel.General, "android: fixing the pack's textures: " + e.Message); }
+		}
+
+		/// <summary>
+		/// Files of the program's own that must be on the phone as the APK has them, put there at every start (not only at the first start after an
+		/// install: that copy is skipped when its marker matches): the shipped pictures in Data/BuiltInFiles and the touch gear's picture. A file is
+		/// written only where it is missing or a different size.
+		/// </summary>
+		private void FixAppFiles(string app)
+		{
+			foreach (string asset in new[] { "Data/BuiltInFiles", "Data/ui/gear-button.png" })
+			{
+				try { CopyIfDifferent(asset, Path.Combine(app, asset.Replace('/', Path.DirectorySeparatorChar))); }
+				catch (Exception e) { Log.Write(LogChannel.General, "android: fixing " + asset + ": " + e.Message); }
+			}
+		}
+
+		private void CopyIfDifferent(string assetPath, string target)
+		{
+			string[] children = Assets.List(assetPath);
+			if (children != null && children.Length > 0)
+			{
+				Directory.CreateDirectory(target);
+				foreach (string child in children) CopyIfDifferent(assetPath + "/" + child, Path.Combine(target, child));
+				return;
+			}
+			byte[] bytes;
+			using (Stream input = Assets.Open(assetPath))
+			using (MemoryStream held = new MemoryStream()) { input.CopyTo(held); bytes = held.ToArray(); }
+			if (File.Exists(target) && new FileInfo(target).Length == bytes.Length) return;
+			Directory.CreateDirectory(Path.GetDirectoryName(target));
+			string temp = target + ".tmp";
+			File.WriteAllBytes(temp, bytes);
+			if (File.Exists(target)) File.Delete(target);
+			File.Move(temp, target);
+			Log.Write(LogChannel.General, "android: " + assetPath + " put in place (" + bytes.Length + " bytes)");
 		}
 
 		private void CopyAsset(string assetPath, string target)

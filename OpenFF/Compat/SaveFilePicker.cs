@@ -69,7 +69,7 @@ namespace OpenFF.Client
 			Instance._selected = !load || Instance._used[current] > 0 ? current : Math.Max(0, Array.FindIndex(Instance._used, u => u > 0));
 			Instance._open = true;
 			Instance._previousKeys = Keyboard.GetState();
-			Instance._previousMouse = Mouse.GetState();
+			Instance._previousMouse = Pointer.GetState();
 			Instance._previousPad = DesktopInput.RawPadBits();
 			Instance._injectedBefore.Clear();
 			foreach (Keys k in DesktopInput.Injected) Instance._injectedBefore.Add(k);
@@ -126,7 +126,7 @@ namespace OpenFF.Client
 		{
 			if (!_open || !Game.IsActive) return;
 			KeyboardState keys = Keyboard.GetState();
-			MouseState mouse = Mouse.GetState();
+			MouseState mouse = Pointer.GetState();
 			int pad = DesktopInput.RawPadBits(), padEdge = pad & ~_previousPad;
 			_previousPad = pad;
 			if (Environment.TickCount64 - _openedAt < 250) { Remember(keys, mouse); return; }

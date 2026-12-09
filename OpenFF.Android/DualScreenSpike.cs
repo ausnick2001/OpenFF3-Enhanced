@@ -293,6 +293,16 @@ namespace OpenFF.Client
 					if (setting == "single")
 					{
 						if (_shown != null) { _shown.Dismiss(); _shown = null; _view = null; Active = false; Say("second screen off"); }
+						// Single screen: the game still takes the whole screen. This is only done below with a second window made, so with none
+						// the navigation bar stayed and the game was drawn above it (1920x1025 on the Thor).
+						View single = activity.Window.DecorView;
+						Action full = () =>
+						{
+							try { single.SystemUiVisibility = (StatusBarVisibility)(SystemUiFlags.LayoutStable | SystemUiFlags.LayoutHideNavigation | SystemUiFlags.LayoutFullscreen | SystemUiFlags.HideNavigation | SystemUiFlags.Fullscreen | SystemUiFlags.ImmersiveSticky); }
+							catch (Exception e) { Say("full screen: " + e.Message); }
+						};
+						full();
+						single.PostDelayed(() => { full(); Say("single screen, top window: " + single.Width + "x" + single.Height); }, 1000);
 						return;
 					}
 					if (_shown == null)
