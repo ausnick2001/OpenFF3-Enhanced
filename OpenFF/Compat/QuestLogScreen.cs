@@ -85,6 +85,8 @@ namespace OpenFF.Client
 		private long _openedAt;
 		private MouseState _previousMouse;
 		private SpriteBatch _batch;
+		/// <summary>The footer's tappable boxes in the 800x480 text space, set each draw: 0 details, 1 list unstarted, 2 previous tab, 3 next tab, 4 back prompt, 5 the Back button in the footer's corner on a touch screen (empty when not shown).</summary>
+		private readonly Rectangle[] _footBoxes = new Rectangle[6];
 		private readonly HashSet<Keys> _injectedBefore = new HashSet<Keys>();
 		private List<Quest> _quests;
 		private List<Boss> _bosses;
@@ -408,10 +410,24 @@ namespace OpenFF.Client
 			(int frameX, int frameWidth) = WideScreen.Frame(view.Width, view.Height);
 			int tx = (int)((px - frameX) / (float)frameWidth * Ui.W);
 			int ty = (int)(py / (float)view.Height * Ui.H);
+			for (int i = 0; i < _footBoxes.Length; i++)
+				if (_footBoxes[i].Contains(tx, ty)) { FootAction(i); return; }
 			if (QuestsTab.Contains(tx, ty)) { if (_bossTab) { _bossTab = false; _selected = 0; } return; }
 			if (BossesTab.Contains(tx, ty)) { if (!_bossTab) { _bossTab = true; _selected = 0; } return; }
 			for (int row = 0; row < ListLength && row < 8; row++)
 				if (RowRect(row).Contains(tx, ty)) { _selected = row; return; }
+		}
+
+		/// <summary>A tap on one of the footer's prompts does what its button does.</summary>
+		private void FootAction(int i)
+		{
+			switch (i)
+			{
+				case 0: Details = (Details + 1) % 3; break;
+				case 1: ShowAll = !ShowAll; _selected = 0; break;
+				case 2: case 3: _bossTab = !_bossTab; _selected = 0; break;
+				case 4: case 5: Close(); break;
+			}
 		}
 
 		public override void Draw(GameTime gameTime)
@@ -474,14 +490,40 @@ namespace OpenFF.Client
 			(Ui.PadButton, string)[] padHints = { (Shown(Ui.PadButton.A), detailWord), (Shown(Ui.PadButton.X), listWord), (Shown(Ui.PadButton.L), "Prev tab"), (Shown(Ui.PadButton.R), "Next tab"), (Shown(Ui.PadButton.B), "Back") };
 			float[] padX = new float[padHints.Length];
 			Rectangle foot = new Rectangle(panel.X + 20, panel.Bottom - 36, panel.Width - 40, 18);
+			// A finger and no pad: the prompts are drawn as boxed buttons (the keyboard's key names mean nothing there). The boxes sit on the footer's own line.
+			bool touchScreen = Pointer.SingleScreen != null && Pointer.SingleScreen();
+			bool touch = !pad && touchScreen;
+			string[] footWords = { detailWord, listWord, "Prev tab", "Next tab", "Back" };
+			Array.Clear(_footBoxes, 0, _footBoxes.Length);
+			// On a touch screen Back is its own boxed button in the footer's left corner (with or without a pad); the other prompts share the rest of the line.
+			int hintCount = padHints.Length;   // the pad row keeps its own Back prompt too
+			float hintCentre = touchScreen ? foot.X + 90 + (foot.Width - 90) / 2f : foot.Center.X;
+			if (touchScreen)
+			{
+				_footBoxes[5] = new Rectangle(foot.X - 10, foot.Y - 3, 84, 24);
+				UiTheme.Box(_batch, _footBoxes[5], UiTheme.GoldBright, new Color(14, 30, 78, 245), view);
+			}
+			if (touch)
+			{
+				const int boxW = 118, boxH = 24, boxGap = 12;
+				int boxX = (int)(hintCentre - (4 * boxW + 3 * boxGap) / 2f);
+				for (int i = 0; i < 4; i++)
+				{
+					_footBoxes[i] = new Rectangle(boxX + i * (boxW + boxGap), foot.Y - 3, boxW, boxH);
+					UiTheme.Box(_batch, _footBoxes[i], new Color(110, 118, 140, 255), new Color(14, 30, 78, 245), view);
+				}
+			}
 			if (pad)
 			{
 				float total = 0;
 				TrueTypeText.TitleFace = false;
-				foreach ((Ui.PadButton b, string w) in padHints) total += Ui.HintWidth(GlobalScope.m_Graphics, w, 9, 16, b) + 18;
-				float x = foot.Center.X - (total - 18) / 2;
-				for (int i = 0; i < padHints.Length; i++) { padX[i] = x; x += Ui.HintWidth(GlobalScope.m_Graphics, padHints[i].Item2, 9, 16, padHints[i].Item1) + 18; }
-				for (int i = 0; i < padHints.Length; i++) Ui.HintShape(_batch, padHints[i].Item1, padX[i], foot.Y + 9, 16, view);
+				for (int i = 0; i < hintCount; i++) total += Ui.HintWidth(GlobalScope.m_Graphics, padHints[i].Item2, 9, 16, padHints[i].Item1) + 18;
+				float x = hintCentre - (total - 18) / 2;
+				for (int i = 0; i < hintCount; i++) { padX[i] = x; x += Ui.HintWidth(GlobalScope.m_Graphics, padHints[i].Item2, 9, 16, padHints[i].Item1) + 18; }
+				for (int i = 0; i < hintCount; i++) Ui.HintShape(_batch, padHints[i].Item1, padX[i], foot.Y + 9, 16, view);
+				// Each prompt can be tapped or clicked: a box a little larger than the icon and words.
+				for (int i = 0; i < hintCount; i++)
+					_footBoxes[i] = new Rectangle((int)padX[i] - 8, foot.Y - 3, (int)Math.Ceiling(Ui.HintWidth(GlobalScope.m_Graphics, padHints[i].Item2, 9, 16, padHints[i].Item1)) + 16, 24);
 			}
 			float emptyHintY = 0f;
 			if (rows == 0 && !_bossTab)
@@ -585,9 +627,14 @@ namespace OpenFF.Client
 						}
 					}
 				}
+				if (touchScreen) UiTheme.Centred(graphics, footWords[4], _footBoxes[5], 10, UiTheme.GoldBright);
 				if (pad)
 				{
-					for (int i = 0; i < padHints.Length; i++) Ui.HintText(graphics, padHints[i].Item1, padHints[i].Item2, padX[i], foot.Y + 9, 16, 9);
+					for (int i = 0; i < hintCount; i++) Ui.HintText(graphics, padHints[i].Item1, padHints[i].Item2, padX[i], foot.Y + 9, 16, 9);
+				}
+				else if (touch)
+				{
+					for (int i = 0; i < 4; i++) UiTheme.Centred(graphics, footWords[i], _footBoxes[i], 10, UiTheme.Ink);
 				}
 				else
 				{
@@ -595,8 +642,13 @@ namespace OpenFF.Client
 					float total = 0;
 					foreach ((string k, string w) in keys) total += Ui.Width(graphics, k, footSize) + 6 + Ui.Width(graphics, w, footSize) + 18;
 					float x = foot.Center.X - (total - 18) / 2;
+					int keyAt = 0;
 					foreach ((string k, string w) in keys)
 					{
+						// The tab, list, details and back hints can be clicked (0 details, 1 list, 2 tab, 4 back).
+						int action = keyAt == 1 ? 2 : keyAt == 2 ? 1 : keyAt == 3 ? 0 : keyAt == 4 ? 4 : -1;
+						if (action >= 0) _footBoxes[action] = new Rectangle((int)x - 6, foot.Y - 3, (int)Math.Ceiling(Ui.Width(graphics, k, footSize) + 6 + Ui.Width(graphics, w, footSize)) + 12, 24);
+						keyAt++;
 						UiTheme.Left(graphics, k, x, foot.Y, 18, footSize, UiTheme.Sub);
 						x += Ui.Width(graphics, k, footSize) + 6;
 						UiTheme.Left(graphics, w, x, foot.Y, 18, footSize, UiTheme.Ink);
