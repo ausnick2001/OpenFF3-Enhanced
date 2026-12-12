@@ -23,6 +23,7 @@ namespace OpenFF.Client
 			if (!DualScreenSpike.Active) return;
 			try { SecondScreenTouch.Tick(); } catch (Exception) { }   // the battle menus' taps, as pad presses
 			try { SecondScreenButtons.Tick(); } catch (Exception) { }   // the second screen's buttons: taps taken on the game thread
+			try { WorldMapFeed.Tick(); } catch (Exception) { }   // the overworld map for the bottom screen, when the Map button asked for it
 			if (++_tick % 10 != 0) return;
 			try
 			{

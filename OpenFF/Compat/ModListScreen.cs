@@ -352,7 +352,9 @@ namespace OpenFF.Client
 			(int frameX, int frameWidth) = WideScreen.Frame(view.Width, view.Height);   // the list is drawn in the centred frame on a wide window
 			int tx = (int)((px - frameX) / (float)frameWidth * Ui.W);
 			int ty = (int)(py / (float)view.Height * Ui.H);
-			if (BackButton.Contains(tx, ty))
+			if (Pointer.SingleScreen != null) Log.Write(LogChannel.General, "mod list: tap at " + tx + "," + ty + " (Back " + BackButton + ")");
+			Rectangle backHit = BackButton; backHit.Inflate(10, 8);
+			if (backHit.Contains(tx, ty))
 			{
 				// While asking to restart the button is two: the left half restarts now, the right half is "Later".
 				if (_confirmRestart && tx < BackButton.Center.X) Finish(true); else Close();

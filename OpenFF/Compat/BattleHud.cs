@@ -207,7 +207,7 @@ namespace OpenFF.Client
 				return (name.CX, backBtn.Y + backBtn.H + 3 + name.H / 2, name.W, name.H);
 			}
 			var bar = BattleSizing.Help((r.X + r.Width / 2, r.Y + r.Height / 2, r.Width, r.Height));
-			if (Qol.TouchButtons)
+			if (Qol.TouchButtons && !AutoBattle.Ending)   // the battle is over (the spoils): no Back button, the bar stays centred
 			{
 				// OpenFF: the touch Back button sits at the top left, over the bar's left end (the wide bar, or the small one the spell list uses): the bar starts to the right of it.
 				var back = BattleSizing.TargetCorner(0, 0, 80, 40);

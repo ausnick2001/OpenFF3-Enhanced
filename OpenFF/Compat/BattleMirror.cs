@@ -30,8 +30,8 @@ namespace OpenFF.Client
 		private static int _flip;
 		private static long _sentAt;
 
-		/// <summary>Whether a point of the frame (0 to 1 across, 0 to 1 down) is in the command list's panel or the party's.</summary>
-		public static bool InPanels(float u, float v) => (u < CmdRight && v >= CmdTop) || (u >= PartyLeft && v >= PartyTop) || (u < HelpRight && v < HelpBottom) || (u >= CapLeft && v < CapBottom) || (ListOpen && u < 0.92f && v >= ListTop);   // the help bar's right end sits beside the first portrait
+		/// <summary>Whether a point of the frame (0 to 1 across, 0 to 1 down) is in the command list's panel or the party's. The help bar at the top is the second screen's too, except when the battle is ending: the spoils (and the defeat) are read on the top screen, where the player is looking by then.</summary>
+		public static bool InPanels(float u, float v) => (u < CmdRight && v >= CmdTop) || (u >= PartyLeft && v >= PartyTop) || (u < HelpRight && v < HelpBottom && !AutoBattle.Ending) || (u >= CapLeft && v < CapBottom && !AutoBattle.Ending) || (ListOpen && u < 0.92f && v >= ListTop);   // the help bar's right end sits beside the first portrait
 
 		/// <summary>Whether this frame is a battle's with the second screen up and the menus on it.</summary>
 		public static bool Wanted()

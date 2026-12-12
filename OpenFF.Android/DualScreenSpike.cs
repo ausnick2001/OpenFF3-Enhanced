@@ -82,6 +82,78 @@ namespace OpenFF.Client
 			if (changed) _view?.PostInvalidateOnAnimation();
 		}
 
+		// ---- the overworld map (WorldMapFeed): the game's picture of the world, with the party and the ships on it ----
+		/// <summary>The picture's name, and the marks on it as triples: kind (0 the party, 1 to 3 a vehicle), then across and down the area, 0 to 1.</summary>
+		internal sealed class WorldFrame
+		{
+			public string Picture = "";
+			public float[] Marks = Array.Empty<float>();
+		}
+
+		// The game's map screen draws its picture across the whole 480-wide screen and puts the area's 0..1 on the middle 384 of it (wld.WorldMap: 6 / 5 of the 320 high screen about the centre), top to bottom.
+		private const float WorldMapLeft = 0.1f, WorldMapSpan = 0.8f;
+
+		private static volatile WorldFrame _worldFrame;
+		private static long _worldAt = -100000;
+		private static Bitmap _worldPic, _pinBmp;
+		private static readonly Bitmap[] _shipBmp = new Bitmap[3];
+		private static readonly Bitmap[] _placeBmp = new Bitmap[12];   // by the marker type: towns, caves, castles ...
+		private static string _worldPicName = "";
+
+		/// <summary>The map's pictures (PNGs as the game keeps them): the world picture, the party's pin sheet, the three vehicle sheets. Decoded off the game thread, once per picture.</summary>
+		public static void SetWorldArt(string name, byte[] picture, byte[] mark, byte[] ship1, byte[] ship2, byte[] ship3, byte[][] places)
+		{
+			System.Threading.ThreadPool.QueueUserWorkItem(_ =>
+			{
+				try
+				{
+					Bitmap pic = DecodePng(picture);
+					Bitmap pin = FirstCell(DecodePng(mark), 2);
+					Bitmap[] ships = { FirstCell(DecodePng(ship1), 4), FirstCell(DecodePng(ship2), 4), FirstCell(DecodePng(ship3), 4) };
+					Bitmap[] spots = new Bitmap[_placeBmp.Length];
+					for (int i = 0; i < spots.Length && places != null && i < places.Length; i++) spots[i] = DecodePng(places[i]);
+					lock (_lock)
+					{
+						for (int i = 0; i < spots.Length; i++) _placeBmp[i] = spots[i];
+						_worldPic = pic; _worldPicName = pic != null ? name : "";
+						_pinBmp = pin;
+						for (int i = 0; i < 3; i++) _shipBmp[i] = ships[i];
+					}
+					_view?.PostInvalidateOnAnimation();
+				}
+				catch (Exception e) { Say("the world map's pictures: " + e.Message); }
+			});
+		}
+
+		private static Bitmap DecodePng(byte[] bytes) => bytes == null || bytes.Length < 16 ? null : BitmapFactory.DecodeByteArray(bytes, 0, bytes.Length);
+
+		/// <summary>The top-left cell of a sheet cut into parts across (the party's pin, a vehicle seen from the side).</summary>
+		private static Bitmap FirstCell(Bitmap sheet, int parts)
+		{
+			if (sheet == null) return null;
+			int cell = Math.Max(1, sheet.Width / parts);
+			return Bitmap.CreateBitmap(sheet, 0, 0, cell, Math.Min(cell, sheet.Height));
+		}
+
+		/// <summary>Every frame the map is asked for: where the party and the ships are.</summary>
+		public static void ShowWorld(WorldFrame frame, bool changed)
+		{
+			_worldFrame = frame;
+			_worldAt = SystemClock.ElapsedRealtime();
+			if (changed) _view?.PostInvalidateOnAnimation();
+		}
+
+		/// <summary>Redraw the window now (the game thread changed what it shows without a new frame).</summary>
+		public static void Redraw() => _view?.PostInvalidateOnAnimation();
+
+		/// <summary>The map is not asked for (or not possible): back to the party, redrawn at once when it was up.</summary>
+		public static void HideWorld()
+		{
+			if (_worldFrame == null) return;
+			_worldFrame = null;
+			_view?.PostInvalidateOnAnimation();
+		}
+
 		/// <summary>The battle's menus on the second screen (test switch, on for now).</summary>
 		public static bool BattleMenu = true;
 
@@ -438,6 +510,61 @@ namespace OpenFF.Client
 				canvas.Scale(scale, scale);
 				canvas.DrawBitmap(icon, -icon.Width / 2f, -icon.Height / 2f, _bitmapPaint);
 				canvas.Restore();
+			}
+
+			// The overworld map: the game's own picture fitted above the button row, with the party's pin and the vehicles where the game's map screen puts them.
+			private void DrawWorld(Canvas canvas, WorldFrame f)
+			{
+				int w = Width, h = Height - (int)ButtonReserve();
+				canvas.DrawColor(new AColor(8, 12, 24));
+				Bitmap pic = _worldPicName == f.Picture ? _worldPic : null;
+				if (pic == null)
+				{
+					Write(canvas, "Loading the map...", w / 2f, h / 2f, 40 * (Height / 1080f), new AColor(170, 182, 216), false, Paint.Align.Center);
+					return;
+				}
+				float k = Math.Min(w / (float)pic.Width, h / (float)pic.Height);
+				float pw = pic.Width * k, ph = pic.Height * k, left = (w - pw) / 2f, top = (h - ph) / 2f;
+				canvas.DrawBitmap(pic, (Rect)null, new RectF(left, top, left + pw, top + ph), _bitmapPaint);
+				float icon = ph * 0.095f;
+				_fill.SetStyle(Paint.Style.Fill);
+				float[] m = f.Marks;
+				for (int i = 0; m != null && i + 2 < m.Length; i += 3)
+				{
+					int kind = (int)m[i];
+					float u = m[i + 1], v = m[i + 2];
+					if (u < 0f || u > 1f || v < 0f || v > 1f) continue;
+					float x = left + pw * (WorldMapLeft + WorldMapSpan * u), y = top + ph * v;
+					if (kind >= 20)
+					{
+						Bitmap spot = kind - 20 < _placeBmp.Length ? _placeBmp[kind - 20] : null;
+						if (spot != null)
+						{
+							float s = icon * 0.62f, k2 = s / Math.Max(spot.Width, spot.Height), sw = spot.Width * k2, sh = spot.Height * k2;
+							canvas.DrawBitmap(spot, (Rect)null, new RectF(x - sw / 2f, y - sh / 2f, x + sw / 2f, y + sh / 2f), _bitmapPaint);
+						}
+					}
+					else if (kind == 0)
+					{
+						if (_pinBmp != null) canvas.DrawBitmap(_pinBmp, (Rect)null, new RectF(x - icon / 2f, y - icon * 0.95f, x + icon / 2f, y + icon * 0.05f), _bitmapPaint);
+						else
+						{
+							_fill.Color = AColor.White; canvas.DrawCircle(x, y, icon * 0.32f, _fill);
+							_fill.Color = new AColor(232, 190, 60); canvas.DrawCircle(x, y, icon * 0.24f, _fill);
+						}
+					}
+					else
+					{
+						Bitmap ship = kind >= 1 && kind <= 3 ? _shipBmp[kind - 1] : null;
+						float s = icon * 1.3f;
+						if (ship != null) canvas.DrawBitmap(ship, (Rect)null, new RectF(x - s / 2f, y - s / 2f, x + s / 2f, y + s / 2f), _bitmapPaint);
+						else
+						{
+							_fill.Color = AColor.White; canvas.DrawCircle(x, y, icon * 0.32f, _fill);
+							_fill.Color = new AColor(70, 130, 220); canvas.DrawCircle(x, y, icon * 0.24f, _fill);
+						}
+					}
+				}
 			}
 
 			// The map, drawn as the game's own was: the floor turned about the party, the ways out, the chests, the arrow, the border.
@@ -1117,12 +1244,14 @@ namespace OpenFF.Client
 				BattleScreen screen = _screen;
 				bool battleLive = battle != null && nowMs - _battleAt < 500;
 				bool screenLive = battleLive && screen != null && nowMs - _screenAt < 500;
-				bool live = !battleLive && frame != null && nowMs - _lastPublish < 600;
-				bool partyLive = !battleLive && !live && party != null && party.Length > 0 && nowMs - _partyAt < 1500;
+				bool live = !battleLive && frame != null && nowMs - _lastPublish < 600 && !SecondScreenButtons.DungeonParty;   // in a dungeon the button can ask for the party instead
+				WorldFrame world = _worldFrame;
+				bool worldLive = !battleLive && !live && world != null && nowMs - _worldAt < 600;
+				bool partyLive = !battleLive && !live && !worldLive && party != null && party.Length > 0 && nowMs - _partyAt < 1500;
 				bool blackout = nowMs - _blackAt < 1200;
 				_buttonsOn = false;
 				_hits.Clear();
-				if (screenLive || battleLive || live || partyLive || blackout) _liveAt = nowMs;
+				if (screenLive || battleLive || live || worldLive || partyLive || blackout) _liveAt = nowMs;
 				lock (_lock)
 				{
 					if (blackout) canvas.DrawColor(AColor.Black);
@@ -1140,6 +1269,11 @@ namespace OpenFF.Client
 					{
 						try { DrawMap(canvas, frame); DrawButtons(canvas); _buttonsOn = true; }
 						catch (Exception e) { Say("drawing the map: " + e.Message); }
+					}
+					else if (worldLive)
+					{
+						try { DrawWorld(canvas, world); DrawButtons(canvas); _buttonsOn = true; }
+						catch (Exception e) { Say("drawing the world map: " + e.Message); }
 					}
 					else if (partyLive)
 					{

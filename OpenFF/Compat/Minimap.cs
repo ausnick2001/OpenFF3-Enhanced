@@ -139,7 +139,7 @@ namespace OpenFF.Client
 			if (_failed || !Qol.Minimap || GameProfile.IsFf4 || RenderTest.Active) return;
 			try
 			{
-				if (!Visible()) return;
+				if (!Visible()) { PaintWorldMap(); return; }   // not in a dungeon: on the overworld the box holds the world map
 				if (!Locate(out int px, out int py, out int pz)) return;
 				string stage = GlobalScope.stg.CStageMng.CurrentName ?? "";
 				if (stage != _stage) NewStage(stage, px, pz);
@@ -159,6 +159,113 @@ namespace OpenFF.Client
 			{
 				_failed = true;   // one failure and it is off for the session, not a failure each frame
 				Log.Write(LogChannel.General, "minimap: off - " + ex.GetType().Name + ": " + ex.Message);
+			}
+		}
+
+		// ---- the overworld: the world map in the minimap's corner box (the top screen: PC, and Android on a single screen; a dual-screen device has it on the bottom screen by the Map button) ----
+		private Texture2D _wTex, _wPin;
+		private readonly Texture2D[] _wShips = new Texture2D[3];
+		private readonly Texture2D[] _wPlaces = new Texture2D[12];   // by the marker type: towns, caves, castles ...
+		private string _wTexFor = "";
+		private bool _wFailed, _wIconsTried;
+
+		private static Texture2D LoadPng(GraphicsDevice device, byte[] bytes)
+		{
+			if (bytes == null || bytes.Length < 16) return null;
+			try { using (System.IO.MemoryStream stream = new System.IO.MemoryStream(bytes)) return Texture2D.FromStream(device, stream); }
+			catch (Exception) { return null; }
+		}
+
+		/// <summary>On the overworld, with the minimap on: the game's world map in the box where a dungeon's map goes - the area's part of the picture (the parchment border left out), the party's pin, and the ships and airships.</summary>
+		private void PaintWorldMap()
+		{
+			if (_wFailed) return;
+			try
+			{
+#if ANDROID
+				if (DualScreenSpike.TakesMinimap) return;
+#endif
+				if (!WorldMapData.Known(out GlobalScope.wld.CBaseSystem sys, out bool overworld) || !overworld) return;
+				if (PauseMenu.IsOpen || ModMenus.GameMenuUp) return;
+				if (sys.IsShop() || sys.IsTalk() || sys.IsMenu() || sys.IsMapJump() || sys.IsSave() || sys.IsSpecial() || sys.IsAreaMap()) return;
+				if (GlobalScope.evt.CEventManager.getInstance().isEvent()) return;
+				WorldMapData.Area area = WorldMapData.AreaNow(sys);
+				if (area == null) return;
+				if (_wTex == null || _wTex.IsDisposed || _wTexFor != area.Picture)
+				{
+					_wTex?.Dispose();
+					_wTex = LoadPng(GraphicsDevice, WorldMapData.Read(area.Picture));
+					_wTexFor = area.Picture;
+					if (_wTex == null) Log.Write(LogChannel.General, "world map: no picture " + area.Picture + " for the minimap box");
+				}
+				if (_wTex == null) return;
+				if (!_wIconsTried)
+				{
+					_wIconsTried = true;
+					_wPin = LoadPng(GraphicsDevice, WorldMapData.Read("w_map_mark"));
+					for (int i = 0; i < 3; i++) _wShips[i] = LoadPng(GraphicsDevice, WorldMapData.Read("w_map_ship0" + (i + 1)));
+					for (int i = 0; i < _wPlaces.Length; i++) { string sheet = WorldMapData.PlaceSheet(i); if (sheet != null) _wPlaces[i] = LoadPng(GraphicsDevice, WorldMapData.Read(sheet)); }
+				}
+				if (_batch == null) _batch = new SpriteBatch(GraphicsDevice);
+				if (_pixel == null || _pixel.IsDisposed) { _pixel = new Texture2D(GraphicsDevice, 1, 1); _pixel.SetData(new[] { Color.White }); }
+
+				Viewport view = GraphicsDevice.Viewport;
+				int height = Math.Max(96, (int)(view.Height * Sizes[Math.Clamp(Qol.MinimapSize, 0, 2)]));
+				int width = (int)(height * 1.2f);   // the game's map screen puts the area on 384 x 320 of its picture
+				int margin = Math.Max(8, (int)(view.Height * 0.03f));
+				int top = Pointer.FieldButtons ? Math.Max(margin, (int)Math.Round(view.Height * 50f / 320f)) : margin;
+				Rectangle box = new Rectangle(view.Width - width - margin, top, width, height);
+				// The area is the middle 80% of the picture's width (see DualScreenSpike.WorldMapLeft).
+				Rectangle source = new Rectangle((int)(_wTex.Width * 0.1f), 0, (int)(_wTex.Width * 0.8f), _wTex.Height);
+				bool solid = Qol.MinimapOpaque;
+				float[] marks = WorldMapData.Marks(sys, area);
+
+				Rectangle oldScissor = GraphicsDevice.ScissorRectangle;
+				GraphicsDevice.ScissorRectangle = new Rectangle(box.X + view.X, box.Y + view.Y, box.Width, box.Height);
+				_batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, null, Scissor);
+				_batch.Draw(_pixel, box, new Color(8, 12, 24, 255));
+				_batch.Draw(_wTex, box, source, solid ? Color.White : Color.White * 0.9f);
+				float icon = height * 0.13f;
+				for (int i = 0; i + 2 < marks.Length; i += 3)
+				{
+					int kind = (int)marks[i];
+					float u = marks[i + 1], v = marks[i + 2];
+					if (u < 0f || u > 1f || v < 0f || v > 1f) continue;
+					Vector2 at = new Vector2(box.X + u * box.Width, box.Y + v * box.Height);
+					if (kind >= 20)
+					{
+						Texture2D spot = kind - 20 < _wPlaces.Length ? _wPlaces[kind - 20] : null;
+						if (spot != null && !spot.IsDisposed)
+							_batch.Draw(spot, at, null, Color.White, 0f, new Vector2(spot.Width / 2f, spot.Height / 2f), icon * 0.62f / Math.Max(spot.Width, spot.Height), SpriteEffects.None, 0f);
+						continue;
+					}
+					Texture2D sheet = kind == 0 ? _wPin : kind >= 1 && kind <= 3 ? _wShips[kind - 1] : null;
+					if (sheet != null && !sheet.IsDisposed)
+					{
+						int cell = Math.Max(1, sheet.Width / (kind == 0 ? 2 : 4));
+						Rectangle cellRect = new Rectangle(0, 0, cell, Math.Min(cell, sheet.Height));
+						if (kind == 0) _batch.Draw(sheet, at, cellRect, Color.White, 0f, new Vector2(cell / 2f, cell * 0.95f), icon / cell, SpriteEffects.None, 0f);
+						else _batch.Draw(sheet, at, cellRect, Color.White, 0f, new Vector2(cell / 2f, cell / 2f), icon * 1.3f / cell, SpriteEffects.None, 0f);
+					}
+					else
+					{
+						int d = Math.Max(4, (int)(icon * 0.5f));
+						_batch.Draw(_pixel, new Rectangle((int)at.X - d / 2 - 1, (int)at.Y - d / 2 - 1, d + 2, d + 2), Color.White);
+						_batch.Draw(_pixel, new Rectangle((int)at.X - d / 2, (int)at.Y - d / 2, d, d), kind == 0 ? new Color(232, 190, 60) : new Color(70, 130, 220));
+					}
+				}
+				Color edge = new Color(235, 235, 245, 220);
+				_batch.Draw(_pixel, new Rectangle(box.X, box.Y, box.Width, 2), edge);
+				_batch.Draw(_pixel, new Rectangle(box.X, box.Bottom - 2, box.Width, 2), edge);
+				_batch.Draw(_pixel, new Rectangle(box.X, box.Y, 2, box.Height), edge);
+				_batch.Draw(_pixel, new Rectangle(box.Right - 2, box.Y, 2, box.Height), edge);
+				_batch.End();
+				GraphicsDevice.ScissorRectangle = oldScissor;
+			}
+			catch (Exception ex)
+			{
+				_wFailed = true;   // one failure and the world map is off for the session
+				Log.Write(LogChannel.General, "minimap: the world map is off - " + ex.GetType().Name + ": " + ex.Message);
 			}
 		}
 

@@ -95,7 +95,7 @@ namespace OpenFF.Client
 						string said = null;
 						try { said = GlobalScope.btl.Battle2DManager.instance().helpWindow().currentText(); } catch (Exception) { }
 						screen = Pending(setup, 0, true);
-						if (!string.IsNullOrEmpty(said))
+						if (!string.IsNullOrEmpty(said) && !AutoBattle.Ending)   // the spoils are on the top screen's help bar (BattleMirror.InPanels)
 						{
 							// The game is saying something (the spoils, "Can't escape!"): its words in the help box at the top, as in any other menu, with the party below.
 							screen.Help = said;

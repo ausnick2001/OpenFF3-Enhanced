@@ -1,4 +1,4 @@
-// The button row along the bottom of the Android second screen (party and minimap views): Menu, Save, Load, Speed, Encounters
+// The button row along the bottom of the Android second screen (party and minimap views): Menu, Save, Map / Party, Speed, Encounters
 // and the OpenFF3 menu. The window (DualScreenSpike, UI thread) draws the row and calls Press when one is tapped; the game thread
 // takes the presses once a frame (Tick, from PartyFeed) and does what a key would. Nothing here touches the window, so the
 // desktop build compiles it too (and never sets anything).
@@ -17,7 +17,16 @@ namespace OpenFF.Client
 		public static readonly double[] Rates = { 0, 0.5, 1, 2, 4 };
 
 		private static readonly ConcurrentQueue<string> _presses = new ConcurrentQueue<string>();
-		private static volatile bool _canMenu, _canSave, _canLoad;
+		private static volatile bool _canMenu, _canSave;
+
+		/// <summary>The bottom screen shows the overworld map and not the party (the Map / Party button; WorldMapFeed clears it when the party leaves the overworld).</summary>
+		internal static volatile bool WorldMapShown;
+
+		/// <summary>The party is on the overworld, or in a dungeon with the minimap on, so the Map / Party button works (set each frame by WorldMapFeed).</summary>
+		internal static volatile bool CanWorldMap;
+
+		/// <summary>The party is in a dungeon: the button swaps the dungeon map and the party; and the party is what the bottom screen shows (the dungeon map when not).</summary>
+		internal static volatile bool InDungeon, DungeonParty;
 		private static int _request;           // 0 none, 1 open the menu, 2 open it on Save
 		private static long _requestAt;
 		private static int _tick;
@@ -31,7 +40,7 @@ namespace OpenFF.Client
 			{
 				case "menu": return _canMenu;
 				case "save": return _canSave;
-				case "load": return _canLoad;
+				case "load": return CanWorldMap;   // the slot that said Reset: Reset is a row of the OpenFF3 menu
 				default: return true;
 			}
 		}
@@ -43,7 +52,7 @@ namespace OpenFF.Client
 			{
 				case "menu": return "Menu";
 				case "save": return "Save";
-				case "load": return "Reset";
+				case "load": return InDungeon ? (DungeonParty ? "Map" : "Party") : WorldMapShown ? "Party" : "Map";
 				case "speed": return "Speed " + Qol.Speed + "×";
 				case "encounters": return Qol.EncounterRate > 0 ? "Encounters " + Qol.EncounterRate.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + "×" : "Encounters off";
 				case "openff3": return "OpenFF3 Menu";
@@ -79,7 +88,7 @@ namespace OpenFF.Client
 
 		private static void Refresh()
 		{
-			bool menu = false, save = false, load = false;
+			bool menu = false, save = false;
 			try
 			{
 				if (!GameProfile.IsFf4 && (GlobalScope.GAMEPART)GlobalScope.sys.FF3PartSys.getCurrentPart() == GlobalScope.GAMEPART.GAMEPART_WORLD)
@@ -87,7 +96,6 @@ namespace OpenFF.Client
 					GlobalScope.wld.CBaseSystem sys = GlobalScope.wld.CBaseSystem.Current;
 					if (sys != null && !sys.IsTitle() && !sys.IsBattle())
 					{
-						load = EngineApi.InWorld && !PauseMenu.IsOpen;
 						menu = !PauseMenu.IsOpen && !sys.IsShop() && !sys.IsTalk() && !sys.IsMapJump() && !sys.IsSave() && !sys.IsSpecial() && !sys.IsMenu() && !sys.IsAreaMap() && !sys.IsInn() && !sys.IsMogNet()
 							&& !GlobalScope.evt.CEventManager.getInstance().isEvent()
 							&& !sys.World2DMng().ItemUseMenuManager().isItemMenu();
@@ -102,8 +110,8 @@ namespace OpenFF.Client
 					}
 				}
 			}
-			catch (Exception) { menu = save = load = false; }
-			_canMenu = menu; _canSave = save; _canLoad = load;
+			catch (Exception) { menu = save = false; }
+			_canMenu = menu; _canSave = save;
 		}
 
 		private static void Do(string id)
@@ -115,7 +123,7 @@ namespace OpenFF.Client
 				case "openff3": PauseMenu.Open(); break;
 				case "menu": if (_canMenu) { _request = 1; _requestAt = Environment.TickCount64; } break;
 				case "save": if (_canSave) { _request = 2; _requestAt = Environment.TickCount64; } break;
-				case "load": if (_canLoad) PauseMenu.OpenReset(); break;   // the OpenFF3 menu's "Reset?" question: Yes goes back to the title, where Continue and Load are
+				case "load": if (CanWorldMap) { if (InDungeon) DungeonParty = !DungeonParty; else WorldMapShown = !WorldMapShown; } break;   // the bottom screen: the party or the overworld map (Reset is in the OpenFF3 menu)
 			}
 		}
 	}

@@ -251,6 +251,64 @@ internal static partial class GlobalScope
 								{
 								}
 
+								// OpenFF: the second screen's world map asks which area file the world map screen would load now - the choice initializeWMap makes - and reads its header (the picture's name, the area's origin and range). Nothing of the game's own map state is touched.
+								public string AreaFileNow()
+								{
+									int Progress = evaluteProgress();
+									string[] array = new string[10] { "ar00.area", "ar00.area", "ar01.area", "ar02.area", "ar03.area", "ar04.area", "ar05.area", "ar06.area", "ar07.area", "ar08.area" };
+									string filename = array[0];
+									switch (sceneMng.getFieldNo())
+									{
+									case 1:
+										filename = ((5 <= Progress) ? array[4] : array[Progress]);
+										break;
+									case 2:
+										filename = ((5 >= Progress) ? "ar04.area" : array[Progress]);
+										break;
+									case 3:
+										filename = array[Progress];
+										break;
+									case 4:
+										filename = "ar09.area";
+										break;
+									case -1:
+										switch (getCurrentWorld())
+										{
+										case 0:
+											filename = ((5 <= Progress) ? array[4] : array[Progress]);
+											break;
+										case 1:
+											filename = "ar04.area";
+											break;
+										case 2:
+											filename = array[Progress];
+											break;
+										case 3:
+											filename = "ar09.area";
+											break;
+										}
+										break;
+									}
+									return filename;
+								}
+
+								public static bool ReadAreaHeader(string file, out string picture, out int orgX, out int orgZ, out int rangeX, out int rangeZ, out int[] markers)
+								{
+									picture = ""; orgX = orgZ = rangeX = rangeZ = 0; markers = new int[0];
+									byte[] data = OpenFF.Client.GameArchive.Read("files/" + file) ?? OpenFF.Client.GameArchive.Read(file);
+									if (data == null || data.Length < 40) return false;
+									int end = 8;
+									while (end < 24 && data[end] != 0) end++;
+									picture = System.Text.Encoding.ASCII.GetString(data, 8, end - 8);
+									orgX = BitConverter.ToInt32(data, 24); orgZ = BitConverter.ToInt32(data, 28);
+									rangeX = BitConverter.ToInt32(data, 32); rangeZ = BitConverter.ToInt32(data, 36);
+									// The places on the map: id, type, x, z, release flag (five ints each) after the header, as AreaDataHeader reads them.
+									int count = Math.Max(0, Math.Min(BitConverter.ToInt32(data, 4), (data.Length - 40) / 20));
+									markers = new int[count * 5];
+									for (int i = 0; i < markers.Length; i++) markers[i] = BitConverter.ToInt32(data, 40 + 4 * i);
+									return rangeX != 0 && rangeZ != 0 && picture.Length > 0;
+								}
+
 								public string getMapFileName()
 								{
 									if (WorldPart.getInstance().getWorldSystem().Mode() == CBaseSystem.WORLD_MODE.WORLD_MODE_FIELD)

@@ -150,6 +150,9 @@ namespace OpenFF.Client
 		// ---- the look (800x480 text space) ----
 
 		private static readonly Rectangle PanelRect = new Rectangle(150, 50, 500, 380);
+
+		/// <summary>The boxed Back button in the footer's left corner, set each draw on a touch screen (empty otherwise).</summary>
+		private Rectangle _backBox;
 		private static Rectangle RowRect(int row) => new Rectangle(PanelRect.X + 24, 134 + row * 40, PanelRect.Width - 48, 34);
 
 		private void Click(int px, int py)
@@ -158,6 +161,7 @@ namespace OpenFF.Client
 			(int frameX, int frameWidth) = WideScreen.Frame(view.Width, view.Height);
 			int tx = (int)((px - frameX) / (float)frameWidth * Ui.W);
 			int ty = (int)(py / (float)view.Height * Ui.H);
+			if (_backBox.Contains(tx, ty)) { Cancel(); return; }
 			for (int row = 0; row < SaveFiles.FileCount; row++)
 				if (RowRect(row).Contains(tx, ty)) { if (Enabled(row)) { _selected = row; Pick(row); } return; }
 		}
@@ -185,6 +189,8 @@ namespace OpenFF.Client
 			Rectangle foot = new Rectangle(panel.X + 20, panel.Bottom - 36, panel.Width - 40, 18);
 			(Ui.PadButton, string)[] padHints = { (QuestLogScreen.Shown(Ui.PadButton.A), "Select"), (QuestLogScreen.Shown(Ui.PadButton.B), "Back") };
 			float[] padX = new float[padHints.Length];
+			bool touchScreen = Pointer.SingleScreen != null && Pointer.SingleScreen();
+			_backBox = touchScreen ? new Rectangle(foot.X - 10, foot.Y - 3, 84, 24) : Rectangle.Empty;
 
 			_batch.Begin(SpriteSortMode.Deferred, BlendState.NonPremultiplied, SamplerState.LinearWrap);
 			UiTheme.Panel(_batch, panel, view);
@@ -205,6 +211,7 @@ namespace OpenFF.Client
 				for (int i = 0; i < padHints.Length; i++) { padX[i] = x; x += Ui.HintWidth(graphics, padHints[i].Item2, 9, 16, padHints[i].Item1) + 18; }
 				for (int i = 0; i < padHints.Length; i++) Ui.HintShape(_batch, padHints[i].Item1, padX[i], foot.Y + 9, 16, view);
 			}
+			if (touchScreen) UiTheme.Box(_batch, _backBox, UiTheme.GoldBright, new Color(14, 30, 78, 245), view);
 			_batch.End();
 
 			graphics.SetImageOrigin(0f, 0f);
@@ -225,6 +232,7 @@ namespace OpenFF.Client
 					string words = Words(row);
 					UiTheme.Left(graphics, words, r.Right - 20 - Ui.Width(graphics, words, 10), r.Y, r.Height, 10, !on ? UiTheme.Hint : UiTheme.Sub);
 				}
+				if (touchScreen) UiTheme.Centred(graphics, "Back", _backBox, 10, UiTheme.GoldBright);
 				if (pad)
 				{
 					for (int i = 0; i < padHints.Length; i++) Ui.HintText(graphics, padHints[i].Item1, padHints[i].Item2, padX[i], foot.Y + 9, 16, 9);

@@ -72,6 +72,23 @@ namespace OpenFF.Client
 				Say("OpenFF3 Enhanced\n\nTo keep your saves safe across reinstalls, allow \"All files access\" for this app on the screen that just opened, then open the game again.");
 				return;
 			}
+			// "Move game data": where the data lives is read first (a move chosen in the OpenFF3 menu runs now, before anything is opened).
+			_root = ControlFolder;
+			string moved = MovedRoot(out bool cardMissing, out string movedPath);
+			if (cardMissing) { ShowCardMissing(movedPath); return; }
+			if (moved != null)
+			{
+				_root = moved;
+				app = Path.Combine(moved, "app");
+				kept = Path.Combine(moved, "FF3");
+				string[] widened = new string[candidates.Length + 1];
+				widened[0] = kept;
+				Array.Copy(candidates, 0, widened, 1, candidates.Length);
+				candidates = widened;
+				_userData = Path.Combine(app, "userdata");
+			}
+			_app = app;
+			if (File.Exists(PendingFile) && RunPendingMove(app, candidates)) return;
 			Directory.CreateDirectory(app);
 			AppContext.SetData("APP_CONTEXT_BASE_DIRECTORY", app + Path.DirectorySeparatorChar);
 			try { RestoreUserData(); } catch (Exception e) { AndroidLog.Error(Tag, "restoring saves: " + e); }
@@ -132,6 +149,7 @@ namespace OpenFF.Client
 
 			// The desktop's components that make sense here; the updater, the texture offers, the mod list, the pause
 			// menu, the screenshot grabber and the debug overlay wait for later steps.
+			PauseMenu.MoveGameData = AskMoveGameData;   // the OpenFF3 menu's "Move game data" row
 			Pointer.SingleScreen = () => !DualScreenSpike.Active;   // the field's Map and Menu buttons show on a single screen
 			DesktopInput.Attach(game);
 			TextEntry.Attach(game);
@@ -176,6 +194,207 @@ namespace OpenFF.Client
 		}
 
 		private string _userData;
+
+		// ---- Move game data: the app folder and the game files to another place (an SD card) ------------------------------
+		// /sdcard/OpenFF3 keeps two small control files whatever happens: data-location.txt (the new place, when there is one)
+		// and move-pending.txt (a move waiting for the next start). The data itself is in <root>/app and <root>/FF3.
+		private string _root, _app;
+		private const int MoveRequest = 4712;
+
+		private static string ControlFolder { get { return Path.Combine(Android.OS.Environment.ExternalStorageDirectory.AbsolutePath, "OpenFF3"); } }
+		private static string LocationFile { get { return Path.Combine(ControlFolder, "data-location.txt"); } }
+		private static string PendingFile { get { return Path.Combine(ControlFolder, "move-pending.txt"); } }
+
+		/// <summary>The folder the game data was moved to, or null for the usual place. missing is true when it was moved but that folder cannot be found now (the card is out).</summary>
+		private static string MovedRoot(out bool missing, out string path)
+		{
+			missing = false; path = null;
+			try
+			{
+				if (!File.Exists(LocationFile)) return null;
+				path = File.ReadAllText(LocationFile).Trim();
+				if (path.Length == 0) return null;
+				if (!Directory.Exists(path)) { missing = true; return null; }
+				return path;
+			}
+			catch (Exception e) { AndroidLog.Error(Tag, "reading the data location: " + e); return null; }
+		}
+
+		private static bool SamePlace(string a, string b)
+		{
+			return string.Equals(Path.GetFullPath(a).TrimEnd('/'), Path.GetFullPath(b).TrimEnd('/'), StringComparison.Ordinal);
+		}
+
+		private static bool IsInside(string child, string parent)
+		{
+			return Path.GetFullPath(child).StartsWith(Path.GetFullPath(parent).TrimEnd('/') + "/", StringComparison.Ordinal);
+		}
+
+		/// <summary>The path of a folder the picker returned ("primary:Folder" is the phone's storage, "1A2B-3C4D:Folder" an SD card); null when it cannot be reached as a path.</summary>
+		private static string FolderOf(Android.Net.Uri tree)
+		{
+			try
+			{
+				string id = Android.Provider.DocumentsContract.GetTreeDocumentId(tree);
+				int colon = id.IndexOf(':');
+				if (colon <= 0) return null;
+				string volume = id.Substring(0, colon), rel = id.Substring(colon + 1);
+				string path;
+				if (volume == "raw") path = rel;
+				else
+				{
+					string baseDir = volume == "primary" ? Android.OS.Environment.ExternalStorageDirectory.AbsolutePath : "/storage/" + volume;
+					path = rel.Length == 0 ? baseDir : Path.Combine(baseDir, rel);
+				}
+				return Directory.Exists(path) ? path : null;
+			}
+			catch (Exception e) { AndroidLog.Error(Tag, "folder path: " + e); return null; }
+		}
+
+		/// <summary>The OpenFF3 menu's row: asks Android's folder picker where to move the game data to.</summary>
+		private void AskMoveGameData()
+		{
+			RunOnUiThread(() =>
+			{
+				// Already moved: the way back to the usual place is offered first (the folder picker cannot choose the top of the phone's storage).
+				if (_root != null && !SamePlace(_root, ControlFolder))
+				{
+					Android.App.AlertDialog.Builder ask = new Android.App.AlertDialog.Builder(this);
+					ask.SetTitle("Move game data");
+					ask.SetMessage("The game data is now in:\n\n" + _root + "\n\nMove it back to the phone's own storage (the original place), or to another folder?");
+					ask.SetPositiveButton("Move back", (sender, args) => ConfirmMove(ControlFolder));
+					ask.SetNeutralButton("Another folder", (sender, args) => StartMovePicker());
+					ask.SetNegativeButton("Cancel", (sender, args) => { });
+					ask.Show();
+					return;
+				}
+				StartMovePicker();
+			});
+		}
+
+		private void StartMovePicker()
+		{
+			try { StartActivityForResult(new Intent(Intent.ActionOpenDocumentTree), MoveRequest); }
+			catch (Exception e) { AndroidLog.Error(Tag, "folder picker (move): " + e); Notices.Post("This device has no folder picker."); }
+		}
+
+		/// <summary>A folder was picked for the move: checked, then confirmed; on yes the move is written down and the game closes (the move itself runs at the next start, when nothing is open).</summary>
+		private void HandleMovePick(Android.Net.Uri tree)
+		{
+			string folder = FolderOf(tree);
+			if (folder == null) { Notices.Post("That folder cannot be used. Pick one on the phone or on the SD card."); return; }
+			string target = Path.Combine(folder, "OpenFF3");
+			string here = _root ?? ControlFolder;
+			if (SamePlace(target, here)) { Notices.Post("The game data is already in that folder."); return; }
+			if (IsInside(target, here) || IsInside(here, target)) { Notices.Post("Pick a folder that is not inside the game data folder."); return; }
+			try
+			{
+				Directory.CreateDirectory(target);
+				string probe = Path.Combine(target, ".write-test");
+				File.WriteAllText(probe, "x");
+				File.Delete(probe);
+			}
+			catch (Exception e) { AndroidLog.Error(Tag, "move target not writable: " + e); Notices.Post("The game cannot write to that folder."); return; }
+			ConfirmMove(target);
+		}
+
+		/// <summary>Asks the player to confirm a move to target; on yes the move is written down, a message says the game is closing, and it closes (the move runs at the next start).</summary>
+		private void ConfirmMove(string target)
+		{
+			string here = _root ?? ControlFolder;
+			Android.App.AlertDialog.Builder box = new Android.App.AlertDialog.Builder(this);
+			box.SetTitle("Move game data");
+			box.SetMessage("The game files, HD textures, mods, settings and saves will be moved to:\n\n" + target
+				+ "\n\nThe game closes now and the move runs when you open it again. It can take several minutes: keep the phone charged and the game open until it says it is done. A backup of your saves stays on the phone's own storage.");
+			box.SetPositiveButton("Move", (sender, args) =>
+			{
+				try
+				{
+					File.WriteAllText(PendingFile, target);
+					AndroidLog.Info(Tag, "move game data: " + here + " -> " + target + " at the next start");
+				}
+				catch (Exception e) { AndroidLog.Error(Tag, "writing the move request: " + e); Notices.Post("The move could not be started."); return; }
+				Say("OpenFF3 Enhanced\n\nThe game is closing now.\n\nOpen it again to start the move.");
+				new Handler(Looper.MainLooper).PostDelayed(() => Restart.CloseApp("moving the game data"), 2500);
+			});
+			box.SetNegativeButton("Cancel", (sender, args) => { });
+			box.Show();
+		}
+
+		/// <summary>Runs the move written down by the menu. Returns true when it showed a screen of its own (the game must not start); false when there was nothing to do.</summary>
+		private bool RunPendingMove(string app, string[] candidates)
+		{
+			string target = "";
+			try { target = File.ReadAllText(PendingFile).Trim(); } catch (Exception e) { AndroidLog.Error(Tag, "reading the move request: " + e); }
+			if (target.Length == 0 || SamePlace(target, _root))
+			{
+				try { File.Delete(PendingFile); } catch (Exception) { }
+				return false;
+			}
+			string gameSource = null;
+			foreach (string c in candidates)
+			{
+				try { if (Directory.Exists(c) && OpenFF.Content.ContentChain.Looks(c)) { gameSource = c; break; } }
+				catch (Exception e) { AndroidLog.Error(Tag, "looking in " + c + ": " + e); }
+			}
+			TextView progress = new TextView(this) { Text = "Moving the game data...", TextSize = 18, Gravity = GravityFlags.Center, KeepScreenOn = true };
+			progress.SetTextColor(Android.Graphics.Color.White);
+			progress.SetBackgroundColor(Android.Graphics.Color.Rgb(20, 28, 60));
+			progress.SetPadding(48, 48, 48, 48);
+			SetContentView(progress);
+			string newApp = Path.Combine(target, "app"), newGame = Path.Combine(target, "FF3");
+			System.Threading.Tasks.Task.Run(() =>
+			{
+				DataMove.Result result = DataMove.Run(new[] { (app, newApp), (gameSource, newGame) },
+					line => RunOnUiThread(() => progress.Text = "Moving the game data to\n" + target + "\n\n" + line + "\n\nPlease keep this screen open."));
+				if (!result.Ok)
+				{
+					AndroidLog.Error(Tag, "move failed: " + result.Message);
+					RunOnUiThread(() => Screen("OpenFF3 Enhanced\n\nThe game data could not be moved.\n\n" + result.Message,
+						MakeButton("Try again", delegate { RunPendingMove(app, candidates); }),
+						MakeButton("Cancel the move", delegate
+						{
+							try { File.Delete(PendingFile); } catch (Exception e) { AndroidLog.Error(Tag, "cancelling the move: " + e); }
+							Restart.CloseApp("move cancelled");
+						}),
+						MakeButton("Close", delegate { Restart.CloseApp("move failed"); })));
+					return;
+				}
+				// The new copy is complete: use it from now on, then take the old one away.
+				try
+				{
+					if (SamePlace(target, ControlFolder)) { if (File.Exists(LocationFile)) File.Delete(LocationFile); }
+					else File.WriteAllText(LocationFile, target);
+					File.Delete(PendingFile);
+				}
+				catch (Exception e)
+				{
+					AndroidLog.Error(Tag, "writing the new data location: " + e);
+					RunOnUiThread(() => Screen("OpenFF3 Enhanced\n\nThe game data was copied but the new place could not be remembered:\n\n" + e.Message + "\n\nNothing was removed from the old place.",
+						MakeButton("Close", delegate { Restart.CloseApp("move: location not saved"); })));
+					return;
+				}
+				RunOnUiThread(() => progress.Text = "Removing the old copy...");
+				DataMove.RemoveOld(app, gameSource);
+				AndroidLog.Info(Tag, "game data moved to " + target + " (" + result.Message + ")");
+				RunOnUiThread(() => Screen("OpenFF3 Enhanced\n\nThe game data is now in:\n" + target + "\n\nThe game needs to close now. Open it again to play.",
+					MakeButton("OK", delegate { Restart.CloseApp("game data moved"); })));
+			});
+			return true;
+		}
+
+		/// <summary>The data was moved to a place that is not there now (the SD card is out): nothing is created in its stead.</summary>
+		private void ShowCardMissing(string path)
+		{
+			Screen("OpenFF3 Enhanced\n\nYour game data was moved to:\n" + path + "\n\nbut that folder cannot be found now. If it is on an SD card, put the card back and open the game again."
+				+ "\n\nOr use the phone's own storage again: the game will then ask for the game files and the HD textures once more (the saves are kept in a backup on the phone).",
+				MakeButton("Close", delegate { Restart.CloseApp("data location missing"); }),
+				MakeButton("Use the phone's storage", delegate
+				{
+					try { File.Delete(LocationFile); } catch (Exception e) { AndroidLog.Error(Tag, "forgetting the data location: " + e); }
+					Restart.CloseApp("data location forgotten");
+				}));
+		}
 
 		private static bool HaveAllFiles { get { return Build.VERSION.SdkInt < BuildVersionCodes.R || Android.OS.Environment.IsExternalStorageManager; } }
 
@@ -419,6 +638,11 @@ namespace OpenFF.Client
 		protected override void OnActivityResult(int requestCode, Result resultCode, Intent data)
 		{
 			base.OnActivityResult(requestCode, resultCode, data);
+			if (requestCode == MoveRequest)
+			{
+				if (resultCode == Result.Ok && data?.Data != null) HandleMovePick(data.Data);
+				return;
+			}
 			if (requestCode != PickRequest) return;
 			if (resultCode != Result.Ok || data?.Data == null) { AskForGameFiles(null, true); return; }
 			Android.Net.Uri tree = data.Data;
@@ -436,7 +660,7 @@ namespace OpenFF.Client
 					Directory.CreateDirectory(_kept);
 					GameFilesCopy.CopyResult result = GameFilesCopy.Copy(ContentResolver, tree, rootId, _kept, line => RunOnUiThread(() => progress.Text = "Copying the game files\n\n" + line + "\n\nPlease keep this screen open."));
 					// Checked straight away: a copy that says "done" must not be followed by an "incomplete" screen with no explanation.
-					string app = Path.Combine(Android.OS.Environment.ExternalStorageDirectory.AbsolutePath, "OpenFF3", "app");
+					string app = _app ?? Path.Combine(Android.OS.Environment.ExternalStorageDirectory.AbsolutePath, "OpenFF3", "app");
 					string[] still = MissingFiles(_kept, app);
 					WriteCopyReport(app, result, still);
 					if (result.Failed.Count > 0 || (still != null && still.Length > 0))

@@ -155,6 +155,19 @@ internal static partial class GlobalScope
 								}
 							}
 
+							// OpenFF: the markers the game keeps moving (the party, the ships) for the second screen's world map: type, world position in cells of 1.0 (fx32 / 4096), shown.
+							internal void CopyAccepters(List<(int Type, float X, float Z, bool Shown)> into)
+							{
+								for (int i = 0; AccepterVector_.size() > i; i++)
+								{
+									MapMarkerAccepter a = AccepterVector_[i];
+									if (a == null) continue;
+									VecFx32 pos = a.acceptPos();
+									if (pos == null) continue;
+									into.Add((a.type_, pos.x / 4096f, pos.z / 4096f, a.acceptVisibility()));
+								}
+							}
+
 							public void resetAccepter()
 							{
 								int num = AccepterVector_.size() - 1;

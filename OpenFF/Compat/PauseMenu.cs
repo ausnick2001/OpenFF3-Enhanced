@@ -136,6 +136,9 @@ namespace OpenFF.Client
 			("auto", "Auto battle on / off"), ("speed", "Speed up"), ("encounters", "Encounters on / off")
 		};
 
+		/// <summary>Android's "Move game data" row: set by the head project (MainActivity) to ask where to move the data to.</summary>
+		internal static Action MoveGameData;
+
 		// The main page's rows: Abilities only with a mastery hero in the party.
 		private string[] MainRows()
 		{
@@ -143,6 +146,9 @@ namespace OpenFF.Client
 			if (SceneSkip.Skippable) rows.Add("skip");   // an FF4 scene that may be skipped: Steam's click, here
 			if (AbilitiesRow) rows.Add("abilities");
 			rows.Add("settings"); rows.Add("qol"); rows.Add("map"); if (!GameProfile.IsFf4) rows.Add("text"); if (!GameProfile.IsFf4 && QuestLogScreen.Instance != null && CanLeaveToTitle) rows.Add("quests"); rows.Add("report");
+#if ANDROID
+			if (MoveGameData != null) rows.Add("movedata");
+#endif
 			if (CanLeaveToTitle) rows.Add("reset");
 			rows.Add("exit");
 			return rows.ToArray();
@@ -402,6 +408,7 @@ namespace OpenFF.Client
 						else if (id == "map") { _page = Page.Map; _selected = 0; _note = MapNote(0); }
 						else if (id == "text") { _page = Page.Text; _selected = 0; _note = TextNote(0); }
 						else if (id == "report") OpenIssues();
+						else if (id == "movedata") { Close(); MoveGameData?.Invoke(); }
 						else { _leave = id; _page = Page.Quit; _selected = 1; }
 					}
 					break;
@@ -1095,7 +1102,7 @@ namespace OpenFF.Client
 				{
 					string[] rows = MainRows();
 					string id = rows[Math.Clamp(row, 0, rows.Length - 1)];
-					icon = id == "resume" || id == "skip" ? UiTheme.Icon.Resume : id == "abilities" || id == "quests" ? UiTheme.Icon.Abilities : id == "settings" ? UiTheme.Icon.Settings : id == "qol" ? UiTheme.Icon.Quality : id == "map" ? UiTheme.Icon.Window : id == "text" ? UiTheme.Icon.Adjustment : id == "report" ? UiTheme.Icon.Indicator : id == "reset" ? UiTheme.Icon.Settings : UiTheme.Icon.Exit;
+					icon = id == "resume" || id == "skip" ? UiTheme.Icon.Resume : id == "abilities" || id == "quests" ? UiTheme.Icon.Abilities : id == "settings" ? UiTheme.Icon.Settings : id == "qol" ? UiTheme.Icon.Quality : id == "map" ? UiTheme.Icon.Window : id == "text" ? UiTheme.Icon.Adjustment : id == "report" ? UiTheme.Icon.Indicator : id == "movedata" ? UiTheme.Icon.Save : id == "reset" ? UiTheme.Icon.Settings : UiTheme.Icon.Exit;
 					return Kind.None;
 				}
 				case Page.Qol:
@@ -1531,6 +1538,7 @@ namespace OpenFF.Client
 					if (id == "abilities") { label = "Abilities"; value = "job ladders, free slots"; return; }
 					if (id == "quests") { label = "Quest log"; value = "side quests, optional bosses"; return; }
 					if (id == "skip") { label = "Skip scene"; value = "runs through to its end"; return; }
+					if (id == "movedata") { label = "Move game data"; value = "to an SD card"; return; }
 					label = id == "resume" ? "Resume" : id == "settings" ? "Settings" : id == "qol" ? "Quality of Life" : id == "map" ? "Minimap" : id == "text" ? "Text and Menus" : id == "report" ? "Report a Bug / Request a Feature" : id == "reset" ? "Reset" : "Exit game";
 					if (id == "qol") value = QolSummary();
 					else if (id == "map") value = MapSummary();

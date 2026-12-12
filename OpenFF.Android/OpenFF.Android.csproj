@@ -12,8 +12,8 @@
     <AssemblyName>OpenFF3Enhanced.Android</AssemblyName>
     <ApplicationId>com.openff.ff3enhanced</ApplicationId>
     <ApplicationTitle>OpenFF3 Enhanced</ApplicationTitle>
-    <ApplicationVersion>8</ApplicationVersion>
-    <ApplicationDisplayVersion>1.1.5</ApplicationDisplayVersion>
+    <ApplicationVersion>9</ApplicationVersion>
+    <ApplicationDisplayVersion>1.1.6</ApplicationDisplayVersion>
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
